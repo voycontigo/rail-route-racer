@@ -350,19 +350,39 @@ const Index = () => {
     startGame(boardSize);
   }, [boardSize, startGame]);
 
-  // Train animation
+  // Train animation with requestAnimationFrame for smooth movement
   useEffect(() => {
     if (screen !== 'animating' || !trainPath) return;
-    const interval = setInterval(() => {
-      setTrainIndex(prev => {
-        if (prev >= trainPath.length - 1) {
-          setScreen('success');
-          return prev;
-        }
-        return prev + 1;
-      });
-    }, 450);
-    return () => clearInterval(interval);
+    const SPEED = 2.2; // cells per second
+    lastTimeRef.current = 0;
+    let currentIndex = 0;
+    let currentProgress = 0;
+
+    const tick = (time: number) => {
+      if (!lastTimeRef.current) lastTimeRef.current = time;
+      const dt = (time - lastTimeRef.current) / 1000;
+      lastTimeRef.current = time;
+      currentProgress += dt * SPEED;
+
+      while (currentProgress >= 1 && currentIndex < trainPath.length - 1) {
+        currentProgress -= 1;
+        currentIndex++;
+      }
+
+      if (currentIndex >= trainPath.length - 1) {
+        setTrainIndex(trainPath.length - 1);
+        setTrainProgress(0);
+        setScreen('success');
+        return;
+      }
+
+      setTrainIndex(currentIndex);
+      setTrainProgress(Math.min(currentProgress, 1));
+      animFrameRef.current = requestAnimationFrame(tick);
+    };
+
+    animFrameRef.current = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(animFrameRef.current);
   }, [screen, trainPath]);
 
   // ── MENU ──
