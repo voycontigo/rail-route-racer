@@ -421,7 +421,9 @@ const Index = () => {
   }
 
   // ── GAME ──
-  const trainPos = trainPath?.[trainIndex] ?? null;
+  const trainPixelPos = trainPath
+    ? getTrainPixelPos(trainPath, trainIndex, trainProgress, boardSize)
+    : null;
 
   return (
     <div className="min-h-screen flex flex-col items-center bg-background p-2 md:p-4 gap-2">
@@ -470,7 +472,7 @@ const Index = () => {
         style={{ maxHeight: 'calc(100vh - 14rem)' }}
       >
         <div
-          className="grid gap-0 border-2 border-foreground/20 rounded-lg overflow-hidden shadow-lg"
+          className="relative grid gap-0 border-2 border-foreground/20 rounded-lg overflow-hidden shadow-lg"
           style={{
             gridTemplateColumns: `repeat(${boardSize}, 1fr)`,
             width: `min(calc(100vw - 1rem), calc(100vh - 16rem))`,
@@ -482,12 +484,27 @@ const Index = () => {
               <CellView
                 key={`${r}-${c}`}
                 content={cell}
-                isTrainHere={trainPos !== null && trainPos[0] === r && trainPos[1] === c}
                 onClick={() => handleCellClick(r, c)}
                 isOnPath={trainPath?.some(([pr, pc]) => pr === r && pc === c) ?? false}
                 disabled={screen !== 'playing'}
               />
             ))
+          )}
+
+          {/* Train overlay — positioned absolutely over the grid */}
+          {trainPixelPos && (screen === 'animating' || screen === 'success') && (
+            <div
+              className="absolute pointer-events-none z-20"
+              style={{
+                left: `${trainPixelPos.x}%`,
+                top: `${trainPixelPos.y}%`,
+                transform: 'translate(-50%, -50%)',
+                fontSize: `min(${80 / boardSize}vmin, 3rem)`,
+                filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.3))',
+              }}
+            >
+              🚂
+            </div>
           )}
         </div>
       </div>
