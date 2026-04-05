@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 
 // ── Types ──────────────────────────────────────────────
@@ -146,6 +146,9 @@ function findPath(grid: CellContent[][], size: number): [number, number][] | nul
 // ── SVG Track Renderer ─────────────────────────────────
 const RAIL_COLOR = '#5D4037';
 const SLEEPER_COLOR = '#8D6E63';
+const RAIL_W = 5;
+const RAIL_OFFSET_A = 35;
+const RAIL_OFFSET_B = 65;
 
 function TrackSVG({ type }: { type: TrackType }) {
   return (
@@ -156,8 +159,8 @@ function TrackSVG({ type }: { type: TrackType }) {
           <rect x="28" y="32" width="44" height="7" fill={SLEEPER_COLOR} rx="2" />
           <rect x="28" y="56" width="44" height="7" fill={SLEEPER_COLOR} rx="2" />
           <rect x="28" y="80" width="44" height="7" fill={SLEEPER_COLOR} rx="2" />
-          <line x1="35" y1="0" x2="35" y2="100" stroke={RAIL_COLOR} strokeWidth="5" />
-          <line x1="65" y1="0" x2="65" y2="100" stroke={RAIL_COLOR} strokeWidth="5" />
+          <line x1={RAIL_OFFSET_A} y1="0" x2={RAIL_OFFSET_A} y2="100" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
+          <line x1={RAIL_OFFSET_B} y1="0" x2={RAIL_OFFSET_B} y2="100" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
         </>
       )}
       {type === 'straight_h' && (
@@ -166,48 +169,81 @@ function TrackSVG({ type }: { type: TrackType }) {
           <rect x="32" y="28" width="7" height="44" fill={SLEEPER_COLOR} rx="2" />
           <rect x="56" y="28" width="7" height="44" fill={SLEEPER_COLOR} rx="2" />
           <rect x="80" y="28" width="7" height="44" fill={SLEEPER_COLOR} rx="2" />
-          <line x1="0" y1="35" x2="100" y2="35" stroke={RAIL_COLOR} strokeWidth="5" />
-          <line x1="0" y1="65" x2="100" y2="65" stroke={RAIL_COLOR} strokeWidth="5" />
+          <line x1="0" y1={RAIL_OFFSET_A} x2="100" y2={RAIL_OFFSET_A} stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
+          <line x1="0" y1={RAIL_OFFSET_B} x2="100" y2={RAIL_OFFSET_B} stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
         </>
       )}
+      {/* curve_br: enters from top (center top), exits to right (center right) — 90° turn */}
       {type === 'curve_br' && (
         <>
-          <path d="M 65 100 A 35 35 0 0 0 100 65" fill="none" stroke={RAIL_COLOR} strokeWidth="5" />
-          <path d="M 35 100 A 65 65 0 0 0 100 35" fill="none" stroke={RAIL_COLOR} strokeWidth="5" />
+          {/* Sleepers along the curve */}
+          <line x1="42" y1="18" x2="58" y2="26" stroke={SLEEPER_COLOR} strokeWidth="7" strokeLinecap="round" />
+          <line x1="25" y1="42" x2="18" y2="58" stroke={SLEEPER_COLOR} strokeWidth="7" strokeLinecap="round" />
+          <line x1="35" y1="35" x2="42" y2="42" stroke={SLEEPER_COLOR} strokeWidth="7" strokeLinecap="round" />
+          {/* Inner rail */}
+          <path d="M 35 0 L 35 35 L 100 35" fill="none" stroke={RAIL_COLOR} strokeWidth={RAIL_W} strokeLinejoin="round" />
+          {/* Outer rail */}
+          <path d="M 65 0 L 65 65 L 100 65" fill="none" stroke={RAIL_COLOR} strokeWidth={RAIL_W} strokeLinejoin="round" />
         </>
       )}
+      {/* curve_bl: enters from top, exits to left */}
       {type === 'curve_bl' && (
         <>
-          <path d="M 35 100 A 35 35 0 0 1 0 65" fill="none" stroke={RAIL_COLOR} strokeWidth="5" />
-          <path d="M 65 100 A 65 65 0 0 1 0 35" fill="none" stroke={RAIL_COLOR} strokeWidth="5" />
+          <line x1="58" y1="18" x2="42" y2="26" stroke={SLEEPER_COLOR} strokeWidth="7" strokeLinecap="round" />
+          <line x1="75" y1="42" x2="82" y2="58" stroke={SLEEPER_COLOR} strokeWidth="7" strokeLinecap="round" />
+          <line x1="65" y1="35" x2="58" y2="42" stroke={SLEEPER_COLOR} strokeWidth="7" strokeLinecap="round" />
+          <path d="M 65 0 L 65 35 L 0 35" fill="none" stroke={RAIL_COLOR} strokeWidth={RAIL_W} strokeLinejoin="round" />
+          <path d="M 35 0 L 35 65 L 0 65" fill="none" stroke={RAIL_COLOR} strokeWidth={RAIL_W} strokeLinejoin="round" />
         </>
       )}
+      {/* curve_tr: enters from bottom, exits to right */}
       {type === 'curve_tr' && (
         <>
-          <path d="M 100 35 A 35 35 0 0 0 65 0" fill="none" stroke={RAIL_COLOR} strokeWidth="5" />
-          <path d="M 100 65 A 65 65 0 0 0 35 0" fill="none" stroke={RAIL_COLOR} strokeWidth="5" />
+          <line x1="42" y1="82" x2="58" y2="74" stroke={SLEEPER_COLOR} strokeWidth="7" strokeLinecap="round" />
+          <line x1="25" y1="58" x2="18" y2="42" stroke={SLEEPER_COLOR} strokeWidth="7" strokeLinecap="round" />
+          <line x1="35" y1="65" x2="42" y2="58" stroke={SLEEPER_COLOR} strokeWidth="7" strokeLinecap="round" />
+          <path d="M 35 100 L 35 65 L 100 65" fill="none" stroke={RAIL_COLOR} strokeWidth={RAIL_W} strokeLinejoin="round" />
+          <path d="M 65 100 L 65 35 L 100 35" fill="none" stroke={RAIL_COLOR} strokeWidth={RAIL_W} strokeLinejoin="round" />
         </>
       )}
+      {/* curve_tl: enters from bottom, exits to left */}
       {type === 'curve_tl' && (
         <>
-          <path d="M 0 35 A 35 35 0 0 1 35 0" fill="none" stroke={RAIL_COLOR} strokeWidth="5" />
-          <path d="M 0 65 A 65 65 0 0 1 65 0" fill="none" stroke={RAIL_COLOR} strokeWidth="5" />
+          <line x1="58" y1="82" x2="42" y2="74" stroke={SLEEPER_COLOR} strokeWidth="7" strokeLinecap="round" />
+          <line x1="75" y1="58" x2="82" y2="42" stroke={SLEEPER_COLOR} strokeWidth="7" strokeLinecap="round" />
+          <line x1="65" y1="65" x2="58" y2="58" stroke={SLEEPER_COLOR} strokeWidth="7" strokeLinecap="round" />
+          <path d="M 65 100 L 65 65 L 0 65" fill="none" stroke={RAIL_COLOR} strokeWidth={RAIL_W} strokeLinejoin="round" />
+          <path d="M 35 100 L 35 35 L 0 35" fill="none" stroke={RAIL_COLOR} strokeWidth={RAIL_W} strokeLinejoin="round" />
         </>
       )}
     </svg>
   );
 }
 
+// ── Train position helper ──────────────────────────────
+// Returns pixel offset (0-100%) within the grid for smooth animation
+function getTrainPixelPos(
+  path: [number, number][],
+  index: number,
+  progress: number, // 0..1 between current and next
+  boardSize: number
+): { x: number; y: number } {
+  const [r1, c1] = path[Math.min(index, path.length - 1)];
+  const [r2, c2] = path[Math.min(index + 1, path.length - 1)];
+  const cellPct = 100 / boardSize;
+  const x = (c1 + (c2 - c1) * progress + 0.5) * cellPct;
+  const y = (r1 + (r2 - r1) * progress + 0.5) * cellPct;
+  return { x, y };
+}
+
 // ── Cell Component ─────────────────────────────────────
 function CellView({
   content,
-  isTrainHere,
   onClick,
   isOnPath,
   disabled,
 }: {
   content: CellContent;
-  isTrainHere: boolean;
   onClick: () => void;
   isOnPath: boolean;
   disabled: boolean;
@@ -233,31 +269,19 @@ function CellView({
           : 'hsl(var(--game-station-end))',
       } : undefined}
     >
-      {/* Station icon */}
       {isStation && (
         <div className="absolute inset-0 flex items-center justify-center text-[min(2rem,70%)]">
           🏠
         </div>
       )}
-
-      {/* Obstacle icon */}
       {content === 'obstacle' && (
         <div className="absolute inset-0 flex items-center justify-center text-[min(1.5rem,60%)]">
           🪨
         </div>
       )}
-
-      {/* Track SVG */}
       {isTrack && (
         <div className="absolute inset-0">
           <TrackSVG type={content as TrackType} />
-        </div>
-      )}
-
-      {/* Train */}
-      {isTrainHere && (
-        <div className="absolute inset-0 flex items-center justify-center text-[min(2rem,70%)] z-10 animate-train-chug">
-          🚂
         </div>
       )}
     </button>
@@ -272,7 +296,10 @@ const Index = () => {
   const [selectedPiece, setSelectedPiece] = useState<TrackType>('straight_v');
   const [trainPath, setTrainPath] = useState<[number, number][] | null>(null);
   const [trainIndex, setTrainIndex] = useState(0);
+  const [trainProgress, setTrainProgress] = useState(0); // 0..1 interpolation
   const [message, setMessage] = useState('');
+  const animFrameRef = useRef<number>(0);
+  const lastTimeRef = useRef<number>(0);
 
   const startGame = useCallback((size: number) => {
     setBoardSize(size);
@@ -323,19 +350,39 @@ const Index = () => {
     startGame(boardSize);
   }, [boardSize, startGame]);
 
-  // Train animation
+  // Train animation with requestAnimationFrame for smooth movement
   useEffect(() => {
     if (screen !== 'animating' || !trainPath) return;
-    const interval = setInterval(() => {
-      setTrainIndex(prev => {
-        if (prev >= trainPath.length - 1) {
-          setScreen('success');
-          return prev;
-        }
-        return prev + 1;
-      });
-    }, 450);
-    return () => clearInterval(interval);
+    const SPEED = 2.2; // cells per second
+    lastTimeRef.current = 0;
+    let currentIndex = 0;
+    let currentProgress = 0;
+
+    const tick = (time: number) => {
+      if (!lastTimeRef.current) lastTimeRef.current = time;
+      const dt = (time - lastTimeRef.current) / 1000;
+      lastTimeRef.current = time;
+      currentProgress += dt * SPEED;
+
+      while (currentProgress >= 1 && currentIndex < trainPath.length - 1) {
+        currentProgress -= 1;
+        currentIndex++;
+      }
+
+      if (currentIndex >= trainPath.length - 1) {
+        setTrainIndex(trainPath.length - 1);
+        setTrainProgress(0);
+        setScreen('success');
+        return;
+      }
+
+      setTrainIndex(currentIndex);
+      setTrainProgress(Math.min(currentProgress, 1));
+      animFrameRef.current = requestAnimationFrame(tick);
+    };
+
+    animFrameRef.current = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(animFrameRef.current);
   }, [screen, trainPath]);
 
   // ── MENU ──
@@ -374,7 +421,9 @@ const Index = () => {
   }
 
   // ── GAME ──
-  const trainPos = trainPath?.[trainIndex] ?? null;
+  const trainPixelPos = trainPath
+    ? getTrainPixelPos(trainPath, trainIndex, trainProgress, boardSize)
+    : null;
 
   return (
     <div className="min-h-screen flex flex-col items-center bg-background p-2 md:p-4 gap-2">
@@ -423,7 +472,7 @@ const Index = () => {
         style={{ maxHeight: 'calc(100vh - 14rem)' }}
       >
         <div
-          className="grid gap-0 border-2 border-foreground/20 rounded-lg overflow-hidden shadow-lg"
+          className="relative grid gap-0 border-2 border-foreground/20 rounded-lg overflow-hidden shadow-lg"
           style={{
             gridTemplateColumns: `repeat(${boardSize}, 1fr)`,
             width: `min(calc(100vw - 1rem), calc(100vh - 16rem))`,
@@ -435,12 +484,27 @@ const Index = () => {
               <CellView
                 key={`${r}-${c}`}
                 content={cell}
-                isTrainHere={trainPos !== null && trainPos[0] === r && trainPos[1] === c}
                 onClick={() => handleCellClick(r, c)}
                 isOnPath={trainPath?.some(([pr, pc]) => pr === r && pc === c) ?? false}
                 disabled={screen !== 'playing'}
               />
             ))
+          )}
+
+          {/* Train overlay — positioned absolutely over the grid */}
+          {trainPixelPos && (screen === 'animating' || screen === 'success') && (
+            <div
+              className="absolute pointer-events-none z-20"
+              style={{
+                left: `${trainPixelPos.x}%`,
+                top: `${trainPixelPos.y}%`,
+                transform: 'translate(-50%, -50%)',
+                fontSize: `min(${80 / boardSize}vmin, 3rem)`,
+                filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.3))',
+              }}
+            >
+              🚂
+            </div>
           )}
         </div>
       </div>
