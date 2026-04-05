@@ -146,9 +146,8 @@ function findPath(grid: CellContent[][], size: number): [number, number][] | nul
 // ── SVG Track Renderer ─────────────────────────────────
 const RAIL_COLOR = '#5D4037';
 const SLEEPER_COLOR = '#8D6E63';
+const ARROW_COLOR = '#3E2723';
 const RAIL_W = 5;
-const RAIL_OFFSET_A = 35;
-const RAIL_OFFSET_B = 65;
 
 function TrackSVG({ type }: { type: TrackType }) {
   return (
@@ -159,8 +158,10 @@ function TrackSVG({ type }: { type: TrackType }) {
           <rect x="28" y="32" width="44" height="7" fill={SLEEPER_COLOR} rx="2" />
           <rect x="28" y="56" width="44" height="7" fill={SLEEPER_COLOR} rx="2" />
           <rect x="28" y="80" width="44" height="7" fill={SLEEPER_COLOR} rx="2" />
-          <line x1={RAIL_OFFSET_A} y1="0" x2={RAIL_OFFSET_A} y2="100" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
-          <line x1={RAIL_OFFSET_B} y1="0" x2={RAIL_OFFSET_B} y2="100" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
+          <line x1="35" y1="0" x2="35" y2="100" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
+          <line x1="65" y1="0" x2="65" y2="100" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
+          {/* Arrow: top to bottom */}
+          <polygon points="50,78 40,62 60,62" fill={ARROW_COLOR} opacity="0.5" />
         </>
       )}
       {type === 'straight_h' && (
@@ -169,51 +170,66 @@ function TrackSVG({ type }: { type: TrackType }) {
           <rect x="32" y="28" width="7" height="44" fill={SLEEPER_COLOR} rx="2" />
           <rect x="56" y="28" width="7" height="44" fill={SLEEPER_COLOR} rx="2" />
           <rect x="80" y="28" width="7" height="44" fill={SLEEPER_COLOR} rx="2" />
-          <line x1="0" y1={RAIL_OFFSET_A} x2="100" y2={RAIL_OFFSET_A} stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
-          <line x1="0" y1={RAIL_OFFSET_B} x2="100" y2={RAIL_OFFSET_B} stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
+          <line x1="0" y1="35" x2="100" y2="35" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
+          <line x1="0" y1="65" x2="100" y2="65" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
+          {/* Arrow: left to right */}
+          <polygon points="78,50 62,40 62,60" fill={ARROW_COLOR} opacity="0.5" />
         </>
       )}
-      {/* curve_br: enters from top (center top), exits to right (center right) — 90° turn */}
+      {/* curve_br: connects BOTTOM and RIGHT — arrow curves from top to right */}
       {type === 'curve_br' && (
         <>
-          {/* Sleepers along the curve */}
-          <line x1="42" y1="18" x2="58" y2="26" stroke={SLEEPER_COLOR} strokeWidth="7" strokeLinecap="round" />
-          <line x1="25" y1="42" x2="18" y2="58" stroke={SLEEPER_COLOR} strokeWidth="7" strokeLinecap="round" />
-          <line x1="35" y1="35" x2="42" y2="42" stroke={SLEEPER_COLOR} strokeWidth="7" strokeLinecap="round" />
-          {/* Inner rail */}
-          <path d="M 35 0 L 35 35 L 100 35" fill="none" stroke={RAIL_COLOR} strokeWidth={RAIL_W} strokeLinejoin="round" />
-          {/* Outer rail */}
-          <path d="M 65 0 L 65 65 L 100 65" fill="none" stroke={RAIL_COLOR} strokeWidth={RAIL_W} strokeLinejoin="round" />
+          <line x1="35" y1="0" x2="35" y2="50" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
+          <line x1="65" y1="0" x2="65" y2="35" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
+          <line x1="65" y1="35" x2="100" y2="35" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
+          <line x1="35" y1="50" x2="50" y2="50" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
+          <line x1="50" y1="50" x2="50" y2="65" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
+          <line x1="50" y1="65" x2="100" y2="65" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
+          {/* Arrow: ↓ then → */}
+          <polygon points="50,30 42,18 58,18" fill={ARROW_COLOR} opacity="0.5" />
+          <polygon points="82,50 68,42 68,58" fill={ARROW_COLOR} opacity="0.5" />
         </>
       )}
-      {/* curve_bl: enters from top, exits to left */}
+      {/* curve_bl: connects BOTTOM and LEFT — arrow curves from top to left */}
       {type === 'curve_bl' && (
         <>
-          <line x1="58" y1="18" x2="42" y2="26" stroke={SLEEPER_COLOR} strokeWidth="7" strokeLinecap="round" />
-          <line x1="75" y1="42" x2="82" y2="58" stroke={SLEEPER_COLOR} strokeWidth="7" strokeLinecap="round" />
-          <line x1="65" y1="35" x2="58" y2="42" stroke={SLEEPER_COLOR} strokeWidth="7" strokeLinecap="round" />
-          <path d="M 65 0 L 65 35 L 0 35" fill="none" stroke={RAIL_COLOR} strokeWidth={RAIL_W} strokeLinejoin="round" />
-          <path d="M 35 0 L 35 65 L 0 65" fill="none" stroke={RAIL_COLOR} strokeWidth={RAIL_W} strokeLinejoin="round" />
+          <line x1="65" y1="0" x2="65" y2="50" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
+          <line x1="35" y1="0" x2="35" y2="35" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
+          <line x1="35" y1="35" x2="0" y2="35" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
+          <line x1="65" y1="50" x2="50" y2="50" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
+          <line x1="50" y1="50" x2="50" y2="65" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
+          <line x1="50" y1="65" x2="0" y2="65" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
+          {/* Arrow: ↓ then ← */}
+          <polygon points="50,30 42,18 58,18" fill={ARROW_COLOR} opacity="0.5" />
+          <polygon points="18,50 32,42 32,58" fill={ARROW_COLOR} opacity="0.5" />
         </>
       )}
-      {/* curve_tr: enters from bottom, exits to right */}
+      {/* curve_tr: connects TOP and RIGHT — arrow curves from bottom to right */}
       {type === 'curve_tr' && (
         <>
-          <line x1="42" y1="82" x2="58" y2="74" stroke={SLEEPER_COLOR} strokeWidth="7" strokeLinecap="round" />
-          <line x1="25" y1="58" x2="18" y2="42" stroke={SLEEPER_COLOR} strokeWidth="7" strokeLinecap="round" />
-          <line x1="35" y1="65" x2="42" y2="58" stroke={SLEEPER_COLOR} strokeWidth="7" strokeLinecap="round" />
-          <path d="M 35 100 L 35 65 L 100 65" fill="none" stroke={RAIL_COLOR} strokeWidth={RAIL_W} strokeLinejoin="round" />
-          <path d="M 65 100 L 65 35 L 100 35" fill="none" stroke={RAIL_COLOR} strokeWidth={RAIL_W} strokeLinejoin="round" />
+          <line x1="35" y1="100" x2="35" y2="50" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
+          <line x1="65" y1="100" x2="65" y2="65" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
+          <line x1="65" y1="65" x2="100" y2="65" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
+          <line x1="35" y1="50" x2="50" y2="50" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
+          <line x1="50" y1="50" x2="50" y2="35" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
+          <line x1="50" y1="35" x2="100" y2="35" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
+          {/* Arrow: ↑ then → */}
+          <polygon points="50,70 42,82 58,82" fill={ARROW_COLOR} opacity="0.5" />
+          <polygon points="82,50 68,42 68,58" fill={ARROW_COLOR} opacity="0.5" />
         </>
       )}
-      {/* curve_tl: enters from bottom, exits to left */}
+      {/* curve_tl: connects TOP and LEFT — arrow curves from bottom to left */}
       {type === 'curve_tl' && (
         <>
-          <line x1="58" y1="82" x2="42" y2="74" stroke={SLEEPER_COLOR} strokeWidth="7" strokeLinecap="round" />
-          <line x1="75" y1="58" x2="82" y2="42" stroke={SLEEPER_COLOR} strokeWidth="7" strokeLinecap="round" />
-          <line x1="65" y1="65" x2="58" y2="58" stroke={SLEEPER_COLOR} strokeWidth="7" strokeLinecap="round" />
-          <path d="M 65 100 L 65 65 L 0 65" fill="none" stroke={RAIL_COLOR} strokeWidth={RAIL_W} strokeLinejoin="round" />
-          <path d="M 35 100 L 35 35 L 0 35" fill="none" stroke={RAIL_COLOR} strokeWidth={RAIL_W} strokeLinejoin="round" />
+          <line x1="65" y1="100" x2="65" y2="50" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
+          <line x1="35" y1="100" x2="35" y2="65" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
+          <line x1="35" y1="65" x2="0" y2="65" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
+          <line x1="65" y1="50" x2="50" y2="50" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
+          <line x1="50" y1="50" x2="50" y2="35" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
+          <line x1="50" y1="35" x2="0" y2="35" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
+          {/* Arrow: ↑ then ← */}
+          <polygon points="50,70 42,82 58,82" fill={ARROW_COLOR} opacity="0.5" />
+          <polygon points="18,50 32,42 32,58" fill={ARROW_COLOR} opacity="0.5" />
         </>
       )}
     </svg>
