@@ -296,7 +296,10 @@ const Index = () => {
   const [selectedPiece, setSelectedPiece] = useState<TrackType>('straight_v');
   const [trainPath, setTrainPath] = useState<[number, number][] | null>(null);
   const [trainIndex, setTrainIndex] = useState(0);
+  const [trainProgress, setTrainProgress] = useState(0); // 0..1 interpolation
   const [message, setMessage] = useState('');
+  const animFrameRef = useRef<number>(0);
+  const lastTimeRef = useRef<number>(0);
 
   const startGame = useCallback((size: number) => {
     setBoardSize(size);
