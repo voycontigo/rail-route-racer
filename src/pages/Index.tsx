@@ -9,12 +9,12 @@ type GameScreen = 'menu' | 'playing' | 'animating' | 'success' | 'fail';
 
 // ── Constants ──────────────────────────────────────────
 const PIECE_INFO: { type: TrackType; name: string }[] = [
-  { type: 'straight_v', name: 'Recta Vertical' },
-  { type: 'straight_h', name: 'Recta Horizontal' },
-  { type: 'curve_bl', name: 'Giro Izquierda' },
-  { type: 'curve_br', name: 'Giro Derecha' },
-  { type: 'curve_tl', name: 'Giro Arriba' },
-  { type: 'curve_tr', name: 'Giro Abajo' },
+  { type: 'straight_v', name: '↕ Vertical' },
+  { type: 'straight_h', name: '↔ Horizontal' },
+  { type: 'curve_bl', name: '↓← Curva' },
+  { type: 'curve_br', name: '↓→ Curva' },
+  { type: 'curve_tl', name: '↑← Curva' },
+  { type: 'curve_tr', name: '↑→ Curva' },
 ];
 
 const TRACK_CONNECTIONS: Record<string, Direction[]> = {
@@ -285,9 +285,31 @@ function CellView({
           : 'hsl(var(--game-station-end))',
       } : undefined}
     >
-      {isStation && (
-        <div className="absolute inset-0 flex items-center justify-center text-[min(2rem,70%)]">
-          🏠
+      {/* Station icon + yellow exit/entry arrows */}
+      {content === 'station_start' && (
+        <div className="absolute inset-0">
+          <div className="absolute inset-0 flex items-center justify-center text-[min(1.5rem,50%)]">🏠</div>
+          {/* Arrow pointing right */}
+          <svg viewBox="0 0 100 100" className="absolute inset-0 w-full h-full">
+            <polygon points="92,50 72,38 72,62" fill="#FFD600" stroke="#F9A825" strokeWidth="2" />
+          </svg>
+          {/* Arrow pointing down */}
+          <svg viewBox="0 0 100 100" className="absolute inset-0 w-full h-full">
+            <polygon points="50,92 38,72 62,72" fill="#FFD600" stroke="#F9A825" strokeWidth="2" />
+          </svg>
+        </div>
+      )}
+      {content === 'station_end' && (
+        <div className="absolute inset-0">
+          <div className="absolute inset-0 flex items-center justify-center text-[min(1.5rem,50%)]">🏠</div>
+          {/* Arrow pointing in from left */}
+          <svg viewBox="0 0 100 100" className="absolute inset-0 w-full h-full">
+            <polygon points="28,50 8,38 8,62" fill="#FFD600" stroke="#F9A825" strokeWidth="2" />
+          </svg>
+          {/* Arrow pointing in from top */}
+          <svg viewBox="0 0 100 100" className="absolute inset-0 w-full h-full">
+            <polygon points="50,28 38,8 62,8" fill="#FFD600" stroke="#F9A825" strokeWidth="2" />
+          </svg>
         </div>
       )}
       {content === 'obstacle' && (
