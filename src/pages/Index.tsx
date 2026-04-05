@@ -146,6 +146,9 @@ function findPath(grid: CellContent[][], size: number): [number, number][] | nul
 // ── SVG Track Renderer ─────────────────────────────────
 const RAIL_COLOR = '#5D4037';
 const SLEEPER_COLOR = '#8D6E63';
+const RAIL_W = 5;
+const RAIL_OFFSET_A = 35;
+const RAIL_OFFSET_B = 65;
 
 function TrackSVG({ type }: { type: TrackType }) {
   return (
@@ -156,8 +159,8 @@ function TrackSVG({ type }: { type: TrackType }) {
           <rect x="28" y="32" width="44" height="7" fill={SLEEPER_COLOR} rx="2" />
           <rect x="28" y="56" width="44" height="7" fill={SLEEPER_COLOR} rx="2" />
           <rect x="28" y="80" width="44" height="7" fill={SLEEPER_COLOR} rx="2" />
-          <line x1="35" y1="0" x2="35" y2="100" stroke={RAIL_COLOR} strokeWidth="5" />
-          <line x1="65" y1="0" x2="65" y2="100" stroke={RAIL_COLOR} strokeWidth="5" />
+          <line x1={RAIL_OFFSET_A} y1="0" x2={RAIL_OFFSET_A} y2="100" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
+          <line x1={RAIL_OFFSET_B} y1="0" x2={RAIL_OFFSET_B} y2="100" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
         </>
       )}
       {type === 'straight_h' && (
@@ -166,48 +169,81 @@ function TrackSVG({ type }: { type: TrackType }) {
           <rect x="32" y="28" width="7" height="44" fill={SLEEPER_COLOR} rx="2" />
           <rect x="56" y="28" width="7" height="44" fill={SLEEPER_COLOR} rx="2" />
           <rect x="80" y="28" width="7" height="44" fill={SLEEPER_COLOR} rx="2" />
-          <line x1="0" y1="35" x2="100" y2="35" stroke={RAIL_COLOR} strokeWidth="5" />
-          <line x1="0" y1="65" x2="100" y2="65" stroke={RAIL_COLOR} strokeWidth="5" />
+          <line x1="0" y1={RAIL_OFFSET_A} x2="100" y2={RAIL_OFFSET_A} stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
+          <line x1="0" y1={RAIL_OFFSET_B} x2="100" y2={RAIL_OFFSET_B} stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
         </>
       )}
+      {/* curve_br: enters from top (center top), exits to right (center right) — 90° turn */}
       {type === 'curve_br' && (
         <>
-          <path d="M 65 100 A 35 35 0 0 0 100 65" fill="none" stroke={RAIL_COLOR} strokeWidth="5" />
-          <path d="M 35 100 A 65 65 0 0 0 100 35" fill="none" stroke={RAIL_COLOR} strokeWidth="5" />
+          {/* Sleepers along the curve */}
+          <line x1="42" y1="18" x2="58" y2="26" stroke={SLEEPER_COLOR} strokeWidth="7" strokeLinecap="round" />
+          <line x1="25" y1="42" x2="18" y2="58" stroke={SLEEPER_COLOR} strokeWidth="7" strokeLinecap="round" />
+          <line x1="35" y1="35" x2="42" y2="42" stroke={SLEEPER_COLOR} strokeWidth="7" strokeLinecap="round" />
+          {/* Inner rail */}
+          <path d="M 35 0 L 35 35 L 100 35" fill="none" stroke={RAIL_COLOR} strokeWidth={RAIL_W} strokeLinejoin="round" />
+          {/* Outer rail */}
+          <path d="M 65 0 L 65 65 L 100 65" fill="none" stroke={RAIL_COLOR} strokeWidth={RAIL_W} strokeLinejoin="round" />
         </>
       )}
+      {/* curve_bl: enters from top, exits to left */}
       {type === 'curve_bl' && (
         <>
-          <path d="M 35 100 A 35 35 0 0 1 0 65" fill="none" stroke={RAIL_COLOR} strokeWidth="5" />
-          <path d="M 65 100 A 65 65 0 0 1 0 35" fill="none" stroke={RAIL_COLOR} strokeWidth="5" />
+          <line x1="58" y1="18" x2="42" y2="26" stroke={SLEEPER_COLOR} strokeWidth="7" strokeLinecap="round" />
+          <line x1="75" y1="42" x2="82" y2="58" stroke={SLEEPER_COLOR} strokeWidth="7" strokeLinecap="round" />
+          <line x1="65" y1="35" x2="58" y2="42" stroke={SLEEPER_COLOR} strokeWidth="7" strokeLinecap="round" />
+          <path d="M 65 0 L 65 35 L 0 35" fill="none" stroke={RAIL_COLOR} strokeWidth={RAIL_W} strokeLinejoin="round" />
+          <path d="M 35 0 L 35 65 L 0 65" fill="none" stroke={RAIL_COLOR} strokeWidth={RAIL_W} strokeLinejoin="round" />
         </>
       )}
+      {/* curve_tr: enters from bottom, exits to right */}
       {type === 'curve_tr' && (
         <>
-          <path d="M 100 35 A 35 35 0 0 0 65 0" fill="none" stroke={RAIL_COLOR} strokeWidth="5" />
-          <path d="M 100 65 A 65 65 0 0 0 35 0" fill="none" stroke={RAIL_COLOR} strokeWidth="5" />
+          <line x1="42" y1="82" x2="58" y2="74" stroke={SLEEPER_COLOR} strokeWidth="7" strokeLinecap="round" />
+          <line x1="25" y1="58" x2="18" y2="42" stroke={SLEEPER_COLOR} strokeWidth="7" strokeLinecap="round" />
+          <line x1="35" y1="65" x2="42" y2="58" stroke={SLEEPER_COLOR} strokeWidth="7" strokeLinecap="round" />
+          <path d="M 35 100 L 35 65 L 100 65" fill="none" stroke={RAIL_COLOR} strokeWidth={RAIL_W} strokeLinejoin="round" />
+          <path d="M 65 100 L 65 35 L 100 35" fill="none" stroke={RAIL_COLOR} strokeWidth={RAIL_W} strokeLinejoin="round" />
         </>
       )}
+      {/* curve_tl: enters from bottom, exits to left */}
       {type === 'curve_tl' && (
         <>
-          <path d="M 0 35 A 35 35 0 0 1 35 0" fill="none" stroke={RAIL_COLOR} strokeWidth="5" />
-          <path d="M 0 65 A 65 65 0 0 1 65 0" fill="none" stroke={RAIL_COLOR} strokeWidth="5" />
+          <line x1="58" y1="82" x2="42" y2="74" stroke={SLEEPER_COLOR} strokeWidth="7" strokeLinecap="round" />
+          <line x1="75" y1="58" x2="82" y2="42" stroke={SLEEPER_COLOR} strokeWidth="7" strokeLinecap="round" />
+          <line x1="65" y1="65" x2="58" y2="58" stroke={SLEEPER_COLOR} strokeWidth="7" strokeLinecap="round" />
+          <path d="M 65 100 L 65 65 L 0 65" fill="none" stroke={RAIL_COLOR} strokeWidth={RAIL_W} strokeLinejoin="round" />
+          <path d="M 35 100 L 35 35 L 0 35" fill="none" stroke={RAIL_COLOR} strokeWidth={RAIL_W} strokeLinejoin="round" />
         </>
       )}
     </svg>
   );
 }
 
+// ── Train position helper ──────────────────────────────
+// Returns pixel offset (0-100%) within the grid for smooth animation
+function getTrainPixelPos(
+  path: [number, number][],
+  index: number,
+  progress: number, // 0..1 between current and next
+  boardSize: number
+): { x: number; y: number } {
+  const [r1, c1] = path[Math.min(index, path.length - 1)];
+  const [r2, c2] = path[Math.min(index + 1, path.length - 1)];
+  const cellPct = 100 / boardSize;
+  const x = (c1 + (c2 - c1) * progress + 0.5) * cellPct;
+  const y = (r1 + (r2 - r1) * progress + 0.5) * cellPct;
+  return { x, y };
+}
+
 // ── Cell Component ─────────────────────────────────────
 function CellView({
   content,
-  isTrainHere,
   onClick,
   isOnPath,
   disabled,
 }: {
   content: CellContent;
-  isTrainHere: boolean;
   onClick: () => void;
   isOnPath: boolean;
   disabled: boolean;
@@ -233,31 +269,19 @@ function CellView({
           : 'hsl(var(--game-station-end))',
       } : undefined}
     >
-      {/* Station icon */}
       {isStation && (
         <div className="absolute inset-0 flex items-center justify-center text-[min(2rem,70%)]">
           🏠
         </div>
       )}
-
-      {/* Obstacle icon */}
       {content === 'obstacle' && (
         <div className="absolute inset-0 flex items-center justify-center text-[min(1.5rem,60%)]">
           🪨
         </div>
       )}
-
-      {/* Track SVG */}
       {isTrack && (
         <div className="absolute inset-0">
           <TrackSVG type={content as TrackType} />
-        </div>
-      )}
-
-      {/* Train */}
-      {isTrainHere && (
-        <div className="absolute inset-0 flex items-center justify-center text-[min(2rem,70%)] z-10 animate-train-chug">
-          🚂
         </div>
       )}
     </button>
