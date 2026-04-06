@@ -146,7 +146,6 @@ function findPath(grid: CellContent[][], size: number): [number, number][] | nul
 // ── SVG Track Renderer ─────────────────────────────────
 const RAIL_COLOR = '#5D4037';
 const SLEEPER_COLOR = '#8D6E63';
-const ARROW_COLOR = '#3E2723';
 const RAIL_W = 5;
 
 function TrackSVG({ type }: { type: TrackType }) {
@@ -160,7 +159,6 @@ function TrackSVG({ type }: { type: TrackType }) {
           <rect x="28" y="80" width="44" height="7" fill={SLEEPER_COLOR} rx="2" />
           <line x1="35" y1="0" x2="35" y2="100" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
           <line x1="65" y1="0" x2="65" y2="100" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
-          <polygon points="50,78 40,62 60,62" fill={ARROW_COLOR} opacity="0.4" />
         </>
       )}
       {type === 'straight_h' && (
@@ -171,28 +169,17 @@ function TrackSVG({ type }: { type: TrackType }) {
           <rect x="80" y="28" width="7" height="44" fill={SLEEPER_COLOR} rx="2" />
           <line x1="0" y1="35" x2="100" y2="35" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
           <line x1="0" y1="65" x2="100" y2="65" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
-          <polygon points="78,50 62,40 62,60" fill={ARROW_COLOR} opacity="0.4" />
         </>
       )}
-      {/* curve_br: connects BOTTOM and RIGHT — arc from bottom to right */}
       {type === 'curve_br' && (
         <>
-          {/* Curved sleepers along the arc */}
           <path d="M 35,88 Q 38,88 42,84" stroke={SLEEPER_COLOR} strokeWidth="7" fill="none" strokeLinecap="round" />
           <path d="M 55,72 Q 62,65 72,62" stroke={SLEEPER_COLOR} strokeWidth="7" fill="none" strokeLinecap="round" />
           <path d="M 84,42 Q 88,38 88,35" stroke={SLEEPER_COLOR} strokeWidth="7" fill="none" strokeLinecap="round" />
-          {/* Outer rail arc */}
-          <path d="M 35,100 L 35,35 Q 35,35 35,35 L 100,35" stroke={RAIL_COLOR} strokeWidth={RAIL_W} fill="none" />
-          {/* Replace with smooth arc */}
-          <path d="M 35,100 L 35,35 L 100,35" stroke="none" fill="none" />
           <path d="M 35,100 Q 35,35 100,35" stroke={RAIL_COLOR} strokeWidth={RAIL_W} fill="none" />
-          {/* Inner rail arc */}
           <path d="M 65,100 Q 65,65 100,65" stroke={RAIL_COLOR} strokeWidth={RAIL_W} fill="none" />
-          <polygon points="50,85 42,95 58,95" fill={ARROW_COLOR} opacity="0.4" />
-          <polygon points="85,50 95,42 95,58" fill={ARROW_COLOR} opacity="0.4" />
         </>
       )}
-      {/* curve_bl: connects BOTTOM and LEFT — arc from bottom to left */}
       {type === 'curve_bl' && (
         <>
           <path d="M 65,88 Q 62,88 58,84" stroke={SLEEPER_COLOR} strokeWidth="7" fill="none" strokeLinecap="round" />
@@ -200,11 +187,8 @@ function TrackSVG({ type }: { type: TrackType }) {
           <path d="M 16,42 Q 12,38 12,35" stroke={SLEEPER_COLOR} strokeWidth="7" fill="none" strokeLinecap="round" />
           <path d="M 65,100 Q 65,35 0,35" stroke={RAIL_COLOR} strokeWidth={RAIL_W} fill="none" />
           <path d="M 35,100 Q 35,65 0,65" stroke={RAIL_COLOR} strokeWidth={RAIL_W} fill="none" />
-          <polygon points="50,85 42,95 58,95" fill={ARROW_COLOR} opacity="0.4" />
-          <polygon points="15,50 5,42 5,58" fill={ARROW_COLOR} opacity="0.4" />
         </>
       )}
-      {/* curve_tr: connects TOP and RIGHT — arc from top to right */}
       {type === 'curve_tr' && (
         <>
           <path d="M 35,12 Q 38,12 42,16" stroke={SLEEPER_COLOR} strokeWidth="7" fill="none" strokeLinecap="round" />
@@ -212,11 +196,8 @@ function TrackSVG({ type }: { type: TrackType }) {
           <path d="M 84,58 Q 88,62 88,65" stroke={SLEEPER_COLOR} strokeWidth="7" fill="none" strokeLinecap="round" />
           <path d="M 35,0 Q 35,65 100,65" stroke={RAIL_COLOR} strokeWidth={RAIL_W} fill="none" />
           <path d="M 65,0 Q 65,35 100,35" stroke={RAIL_COLOR} strokeWidth={RAIL_W} fill="none" />
-          <polygon points="50,15 42,5 58,5" fill={ARROW_COLOR} opacity="0.4" />
-          <polygon points="85,50 95,42 95,58" fill={ARROW_COLOR} opacity="0.4" />
         </>
       )}
-      {/* curve_tl: connects TOP and LEFT — arc from top to left */}
       {type === 'curve_tl' && (
         <>
           <path d="M 65,12 Q 62,12 58,16" stroke={SLEEPER_COLOR} strokeWidth="7" fill="none" strokeLinecap="round" />
@@ -224,8 +205,6 @@ function TrackSVG({ type }: { type: TrackType }) {
           <path d="M 16,58 Q 12,62 12,65" stroke={SLEEPER_COLOR} strokeWidth="7" fill="none" strokeLinecap="round" />
           <path d="M 65,0 Q 65,65 0,65" stroke={RAIL_COLOR} strokeWidth={RAIL_W} fill="none" />
           <path d="M 35,0 Q 35,35 0,35" stroke={RAIL_COLOR} strokeWidth={RAIL_W} fill="none" />
-          <polygon points="50,15 42,5 58,5" fill={ARROW_COLOR} opacity="0.4" />
-          <polygon points="15,50 5,42 5,58" fill={ARROW_COLOR} opacity="0.4" />
         </>
       )}
     </svg>
@@ -237,15 +216,19 @@ function TrackSVG({ type }: { type: TrackType }) {
 function getTrainPixelPos(
   path: [number, number][],
   index: number,
-  progress: number, // 0..1 between current and next
+  progress: number,
   boardSize: number
-): { x: number; y: number } {
+): { x: number; y: number; angle: number } {
   const [r1, c1] = path[Math.min(index, path.length - 1)];
   const [r2, c2] = path[Math.min(index + 1, path.length - 1)];
   const cellPct = 100 / boardSize;
   const x = (c1 + (c2 - c1) * progress + 0.5) * cellPct;
   const y = (r1 + (r2 - r1) * progress + 0.5) * cellPct;
-  return { x, y };
+  const dc = c2 - c1;
+  const dr = r2 - r1;
+  // angle: right=0, down=90, left=180, up=270
+  const angle = Math.atan2(dr, dc) * (180 / Math.PI);
+  return { x, y, angle };
 }
 
 // ── Cell Component ─────────────────────────────────────
@@ -281,32 +264,11 @@ function CellView({
           : 'hsl(var(--game-station-end))',
       } : undefined}
     >
-      {/* Station icon + yellow exit/entry arrows */}
       {content === 'station_start' && (
-        <div className="absolute inset-0">
-          <div className="absolute inset-0 flex items-center justify-center text-[min(1.5rem,50%)]">🏠</div>
-          {/* Arrow pointing right */}
-          <svg viewBox="0 0 100 100" className="absolute inset-0 w-full h-full">
-            <polygon points="92,50 72,38 72,62" fill="#FFD600" stroke="#F9A825" strokeWidth="2" />
-          </svg>
-          {/* Arrow pointing down */}
-          <svg viewBox="0 0 100 100" className="absolute inset-0 w-full h-full">
-            <polygon points="50,92 38,72 62,72" fill="#FFD600" stroke="#F9A825" strokeWidth="2" />
-          </svg>
-        </div>
+        <div className="absolute inset-0 flex items-center justify-center text-[min(1.5rem,50%)]">🏠</div>
       )}
       {content === 'station_end' && (
-        <div className="absolute inset-0">
-          <div className="absolute inset-0 flex items-center justify-center text-[min(1.5rem,50%)]">🏠</div>
-          {/* Arrow pointing in from left */}
-          <svg viewBox="0 0 100 100" className="absolute inset-0 w-full h-full">
-            <polygon points="28,50 8,38 8,62" fill="#FFD600" stroke="#F9A825" strokeWidth="2" />
-          </svg>
-          {/* Arrow pointing in from top */}
-          <svg viewBox="0 0 100 100" className="absolute inset-0 w-full h-full">
-            <polygon points="50,28 38,8 62,8" fill="#FFD600" stroke="#F9A825" strokeWidth="2" />
-          </svg>
-        </div>
+        <div className="absolute inset-0 flex items-center justify-center text-[min(1.5rem,50%)]">🏠</div>
       )}
       {content === 'obstacle' && (
         <div className="absolute inset-0 flex items-center justify-center">
@@ -542,9 +504,10 @@ const Index = () => {
               style={{
                 left: `${trainPixelPos.x}%`,
                 top: `${trainPixelPos.y}%`,
-                transform: 'translate(-50%, -50%)',
+                transform: `translate(-50%, -50%) rotate(${trainPixelPos.angle}deg)`,
                 fontSize: `min(${80 / boardSize}vmin, 3rem)`,
                 filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.3))',
+                transition: 'transform 0.15s ease',
               }}
             >
               🚂
