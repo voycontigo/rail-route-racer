@@ -309,8 +309,18 @@ function CellView({
         </div>
       )}
       {content === 'obstacle' && (
-        <div className="absolute inset-0 flex items-center justify-center text-[min(1.5rem,60%)]">
-          🪨
+        <div className="absolute inset-0 flex items-center justify-center">
+          <svg viewBox="0 0 100 100" className="w-[85%] h-[85%]">
+            {/* Large rock shape */}
+            <polygon points="50,8 82,25 90,55 75,85 45,92 15,78 8,45 25,18" fill="#78909C" />
+            <polygon points="50,14 76,28 83,53 70,78 47,84 22,72 15,45 30,22" fill="#90A4AE" />
+            {/* Cracks */}
+            <line x1="40" y1="30" x2="55" y2="55" stroke="#607D8B" strokeWidth="2" />
+            <line x1="55" y1="55" x2="45" y2="70" stroke="#607D8B" strokeWidth="2" />
+            <line x1="55" y1="55" x2="70" y2="60" stroke="#607D8B" strokeWidth="2" />
+            {/* Highlight */}
+            <polygon points="35,22 50,18 45,32" fill="#B0BEC5" opacity="0.6" />
+          </svg>
         </div>
       )}
       {isTrack && (
