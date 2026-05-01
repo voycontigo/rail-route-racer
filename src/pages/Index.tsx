@@ -690,12 +690,14 @@ const Index = () => {
                 top: `${trainPixelPos.y}%`,
                 width: `min(${92 / boardSize}vmin, 3.4rem)`,
                 aspectRatio: '1 / 1',
-                transform: `translate(-50%, -50%) rotate(${trainVisual?.rotation ?? 0}deg) scaleX(${trainVisual?.flip ? -1 : 1})`,
+                transform: `translate(-50%, -50%) rotate(${trainVisual?.rotation ?? 0}deg)`,
                 filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.3))',
                 transition: 'transform 0.15s ease',
               }}
             >
-              <TrainSVG />
+              <div className="w-full h-full" style={{ transform: `scaleX(${trainVisual?.flip ? -1 : 1})` }}>
+                <TrainSVG />
+              </div>
             </div>
           )}
         </div>
