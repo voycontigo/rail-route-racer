@@ -558,9 +558,9 @@ const Index = () => {
         currentIndex++;
       }
 
-      if (currentIndex >= trainPath.length - 1) {
+      if (currentIndex >= trainPath.length - 1 && currentProgress >= 1) {
         setTrainIndex(trainPath.length - 1);
-        setTrainProgress(0);
+        setTrainProgress(1);
         setScreen('success');
         return;
       }
