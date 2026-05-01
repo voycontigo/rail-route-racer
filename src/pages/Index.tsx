@@ -144,69 +144,143 @@ function findPath(grid: CellContent[][], size: number): [number, number][] | nul
 }
 
 // ── SVG Track Renderer ─────────────────────────────────
-const RAIL_COLOR = '#5D4037';
-const SLEEPER_COLOR = '#8D6E63';
-const RAIL_W = 5;
+const RAIL_COLOR = '#3E2723';
+const SLEEPER_COLOR = '#6D4C41';
+const RAIL_W = 4;
+const SLEEPER_W = 3;
+
+// Renders many small sleepers perpendicular to a path
+function Sleepers({ points }: { points: { x: number; y: number; angle: number }[] }) {
+  return (
+    <>
+      {points.map((p, i) => {
+        const half = 14;
+        const rad = (p.angle * Math.PI) / 180;
+        const dx = Math.cos(rad) * half;
+        const dy = Math.sin(rad) * half;
+        return (
+          <line
+            key={i}
+            x1={p.x - dx}
+            y1={p.y - dy}
+            x2={p.x + dx}
+            y2={p.y + dy}
+            stroke={SLEEPER_COLOR}
+            strokeWidth={SLEEPER_W}
+            strokeLinecap="round"
+          />
+        );
+      })}
+    </>
+  );
+}
+
+// Generate sleeper positions along a straight line
+function straightSleepers(horizontal: boolean): { x: number; y: number; angle: number }[] {
+  const pts = [];
+  const angle = horizontal ? 90 : 0; // perpendicular to track direction
+  for (let t = 8; t <= 92; t += 12) {
+    pts.push(horizontal ? { x: t, y: 50, angle } : { x: 50, y: t, angle });
+  }
+  return pts;
+}
+
+// Generate sleeper positions along a quarter-circle arc centered at (cx, cy) with radius r
+// startAngle/endAngle in degrees
+function arcSleepers(cx: number, cy: number, r: number, startAngle: number, endAngle: number): { x: number; y: number; angle: number }[] {
+  const pts = [];
+  const steps = 8;
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const a = startAngle + (endAngle - startAngle) * t;
+    const rad = (a * Math.PI) / 180;
+    const x = cx + r * Math.cos(rad);
+    const y = cy + r * Math.sin(rad);
+    // Sleeper is along the radius direction (perpendicular to tangent)
+    pts.push({ x, y, angle: a });
+  }
+  return pts;
+}
 
 function TrackSVG({ type }: { type: TrackType }) {
   return (
     <svg viewBox="0 0 100 100" className="w-full h-full" style={{ display: 'block' }}>
       {type === 'straight_v' && (
         <>
-          <rect x="28" y="8" width="44" height="7" fill={SLEEPER_COLOR} rx="2" />
-          <rect x="28" y="32" width="44" height="7" fill={SLEEPER_COLOR} rx="2" />
-          <rect x="28" y="56" width="44" height="7" fill={SLEEPER_COLOR} rx="2" />
-          <rect x="28" y="80" width="44" height="7" fill={SLEEPER_COLOR} rx="2" />
-          <line x1="35" y1="0" x2="35" y2="100" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
-          <line x1="65" y1="0" x2="65" y2="100" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
+          <Sleepers points={straightSleepers(false)} />
+          <line x1="36" y1="0" x2="36" y2="100" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
+          <line x1="64" y1="0" x2="64" y2="100" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
         </>
       )}
       {type === 'straight_h' && (
         <>
-          <rect x="8" y="28" width="7" height="44" fill={SLEEPER_COLOR} rx="2" />
-          <rect x="32" y="28" width="7" height="44" fill={SLEEPER_COLOR} rx="2" />
-          <rect x="56" y="28" width="7" height="44" fill={SLEEPER_COLOR} rx="2" />
-          <rect x="80" y="28" width="7" height="44" fill={SLEEPER_COLOR} rx="2" />
-          <line x1="0" y1="35" x2="100" y2="35" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
-          <line x1="0" y1="65" x2="100" y2="65" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
+          <Sleepers points={straightSleepers(true)} />
+          <line x1="0" y1="36" x2="100" y2="36" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
+          <line x1="0" y1="64" x2="100" y2="64" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
         </>
       )}
+      {/* Curves: arc center at the corner of the cell, radius 50.
+          curve_br: connects bottom & right -> center (100,100), arc 180→270 */}
       {type === 'curve_br' && (
         <>
-          <path d="M 35,88 Q 38,88 42,84" stroke={SLEEPER_COLOR} strokeWidth="7" fill="none" strokeLinecap="round" />
-          <path d="M 55,72 Q 62,65 72,62" stroke={SLEEPER_COLOR} strokeWidth="7" fill="none" strokeLinecap="round" />
-          <path d="M 84,42 Q 88,38 88,35" stroke={SLEEPER_COLOR} strokeWidth="7" fill="none" strokeLinecap="round" />
-          <path d="M 35,100 Q 35,35 100,35" stroke={RAIL_COLOR} strokeWidth={RAIL_W} fill="none" />
-          <path d="M 65,100 Q 65,65 100,65" stroke={RAIL_COLOR} strokeWidth={RAIL_W} fill="none" />
+          <Sleepers points={arcSleepers(100, 100, 50, 180, 270)} />
+          <path d="M 36,100 A 64,64 0 0 1 100,36" stroke={RAIL_COLOR} strokeWidth={RAIL_W} fill="none" />
+          <path d="M 64,100 A 36,36 0 0 1 100,64" stroke={RAIL_COLOR} strokeWidth={RAIL_W} fill="none" />
         </>
       )}
       {type === 'curve_bl' && (
         <>
-          <path d="M 65,88 Q 62,88 58,84" stroke={SLEEPER_COLOR} strokeWidth="7" fill="none" strokeLinecap="round" />
-          <path d="M 45,72 Q 38,65 28,62" stroke={SLEEPER_COLOR} strokeWidth="7" fill="none" strokeLinecap="round" />
-          <path d="M 16,42 Q 12,38 12,35" stroke={SLEEPER_COLOR} strokeWidth="7" fill="none" strokeLinecap="round" />
-          <path d="M 65,100 Q 65,35 0,35" stroke={RAIL_COLOR} strokeWidth={RAIL_W} fill="none" />
-          <path d="M 35,100 Q 35,65 0,65" stroke={RAIL_COLOR} strokeWidth={RAIL_W} fill="none" />
+          <Sleepers points={arcSleepers(0, 100, 50, 270, 360)} />
+          <path d="M 64,100 A 64,64 0 0 0 0,36" stroke={RAIL_COLOR} strokeWidth={RAIL_W} fill="none" />
+          <path d="M 36,100 A 36,36 0 0 0 0,64" stroke={RAIL_COLOR} strokeWidth={RAIL_W} fill="none" />
         </>
       )}
       {type === 'curve_tr' && (
         <>
-          <path d="M 35,12 Q 38,12 42,16" stroke={SLEEPER_COLOR} strokeWidth="7" fill="none" strokeLinecap="round" />
-          <path d="M 55,28 Q 62,35 72,38" stroke={SLEEPER_COLOR} strokeWidth="7" fill="none" strokeLinecap="round" />
-          <path d="M 84,58 Q 88,62 88,65" stroke={SLEEPER_COLOR} strokeWidth="7" fill="none" strokeLinecap="round" />
-          <path d="M 35,0 Q 35,65 100,65" stroke={RAIL_COLOR} strokeWidth={RAIL_W} fill="none" />
-          <path d="M 65,0 Q 65,35 100,35" stroke={RAIL_COLOR} strokeWidth={RAIL_W} fill="none" />
+          <Sleepers points={arcSleepers(100, 0, 50, 90, 180)} />
+          <path d="M 36,0 A 64,64 0 0 0 100,64" stroke={RAIL_COLOR} strokeWidth={RAIL_W} fill="none" />
+          <path d="M 64,0 A 36,36 0 0 0 100,36" stroke={RAIL_COLOR} strokeWidth={RAIL_W} fill="none" />
         </>
       )}
       {type === 'curve_tl' && (
         <>
-          <path d="M 65,12 Q 62,12 58,16" stroke={SLEEPER_COLOR} strokeWidth="7" fill="none" strokeLinecap="round" />
-          <path d="M 45,28 Q 38,35 28,38" stroke={SLEEPER_COLOR} strokeWidth="7" fill="none" strokeLinecap="round" />
-          <path d="M 16,58 Q 12,62 12,65" stroke={SLEEPER_COLOR} strokeWidth="7" fill="none" strokeLinecap="round" />
-          <path d="M 65,0 Q 65,65 0,65" stroke={RAIL_COLOR} strokeWidth={RAIL_W} fill="none" />
-          <path d="M 35,0 Q 35,35 0,35" stroke={RAIL_COLOR} strokeWidth={RAIL_W} fill="none" />
+          <Sleepers points={arcSleepers(0, 0, 50, 0, 90)} />
+          <path d="M 64,0 A 64,64 0 0 1 0,64" stroke={RAIL_COLOR} strokeWidth={RAIL_W} fill="none" />
+          <path d="M 36,0 A 36,36 0 0 1 0,36" stroke={RAIL_COLOR} strokeWidth={RAIL_W} fill="none" />
         </>
       )}
+    </svg>
+  );
+}
+
+// Station building SVG (fills the cell)
+function StationSVG({ kind }: { kind: 'start' | 'end' }) {
+  const roofColor = kind === 'start' ? '#1B5E20' : '#B71C1C';
+  const wallColor = kind === 'start' ? '#A5D6A7' : '#FFCDD2';
+  const accentColor = kind === 'start' ? '#2E7D32' : '#C62828';
+  return (
+    <svg viewBox="0 0 100 100" className="w-full h-full" style={{ display: 'block' }}>
+      {/* Building base */}
+      <rect x="8" y="38" width="84" height="54" fill={wallColor} stroke={accentColor} strokeWidth="2" />
+      {/* Roof */}
+      <polygon points="2,42 50,8 98,42" fill={roofColor} stroke="#000" strokeOpacity="0.2" strokeWidth="1" />
+      {/* Chimney */}
+      <rect x="70" y="14" width="10" height="18" fill={accentColor} />
+      {/* Door */}
+      <rect x="42" y="62" width="16" height="30" fill={accentColor} rx="2" />
+      <circle cx="54" cy="78" r="1.5" fill="#FFD700" />
+      {/* Windows */}
+      <rect x="16" y="50" width="18" height="14" fill="#FFF9C4" stroke={accentColor} strokeWidth="1.5" />
+      <line x1="25" y1="50" x2="25" y2="64" stroke={accentColor} strokeWidth="1" />
+      <line x1="16" y1="57" x2="34" y2="57" stroke={accentColor} strokeWidth="1" />
+      <rect x="66" y="50" width="18" height="14" fill="#FFF9C4" stroke={accentColor} strokeWidth="1.5" />
+      <line x1="75" y1="50" x2="75" y2="64" stroke={accentColor} strokeWidth="1" />
+      <line x1="66" y1="57" x2="84" y2="57" stroke={accentColor} strokeWidth="1" />
+      {/* Sign */}
+      <rect x="36" y="44" width="28" height="6" fill="#FFF" stroke={accentColor} strokeWidth="1" />
+      <text x="50" y="49" textAnchor="middle" fontSize="5" fontWeight="bold" fill={accentColor}>
+        {kind === 'start' ? 'INICIO' : 'FINAL'}
+      </text>
     </svg>
   );
 }
@@ -251,24 +325,19 @@ function CellView({
       onClick={onClick}
       disabled={disabled}
       className={`
-        relative aspect-square w-full border border-border/50 rounded-sm transition-all duration-150
+        relative aspect-square w-full border border-border/50 rounded-sm transition-all duration-150 overflow-hidden
         ${content === 'empty' ? 'bg-game-grass hover:brightness-110 cursor-pointer' : ''}
         ${content === 'obstacle' ? 'bg-game-rock cursor-not-allowed' : ''}
-        ${isStation ? 'cursor-not-allowed' : ''}
+        ${isStation ? 'cursor-not-allowed bg-game-grass' : ''}
         ${isTrack ? 'bg-game-cell cursor-pointer hover:brightness-95' : ''}
         ${isOnPath && !isStation ? 'ring-2 ring-game-train' : ''}
       `}
-      style={isStation ? {
-        backgroundColor: content === 'station_start'
-          ? 'hsl(var(--game-station-start))'
-          : 'hsl(var(--game-station-end))',
-      } : undefined}
     >
       {content === 'station_start' && (
-        <div className="absolute inset-0 flex items-center justify-center text-[min(1.5rem,50%)]">🏠</div>
+        <div className="absolute inset-0"><StationSVG kind="start" /></div>
       )}
       {content === 'station_end' && (
-        <div className="absolute inset-0 flex items-center justify-center text-[min(1.5rem,50%)]">🏠</div>
+        <div className="absolute inset-0"><StationSVG kind="end" /></div>
       )}
       {content === 'obstacle' && (
         <div className="absolute inset-0 flex items-center justify-center">
@@ -504,7 +573,7 @@ const Index = () => {
               style={{
                 left: `${trainPixelPos.x}%`,
                 top: `${trainPixelPos.y}%`,
-                transform: `translate(-50%, -50%) rotate(${trainPixelPos.angle}deg)`,
+                transform: `translate(-50%, -50%) rotate(${trainPixelPos.angle + 180}deg)`,
                 fontSize: `min(${80 / boardSize}vmin, 3rem)`,
                 filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.3))',
                 transition: 'transform 0.15s ease',
