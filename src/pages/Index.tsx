@@ -573,7 +573,7 @@ const Index = () => {
               style={{
                 left: `${trainPixelPos.x}%`,
                 top: `${trainPixelPos.y}%`,
-                transform: `translate(-50%, -50%) rotate(${trainPixelPos.angle}deg)`,
+                transform: `translate(-50%, -50%) rotate(${trainPixelPos.angle + 180}deg)`,
                 fontSize: `min(${80 / boardSize}vmin, 3rem)`,
                 filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.3))',
                 transition: 'transform 0.15s ease',
