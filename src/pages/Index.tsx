@@ -285,24 +285,138 @@ function StationSVG({ kind }: { kind: 'start' | 'end' }) {
   );
 }
 
+function TrainSVG() {
+  return (
+    <svg viewBox="0 0 100 100" className="w-full h-full" style={{ display: 'block' }}>
+      <ellipse cx="48" cy="78" rx="34" ry="8" fill="hsl(var(--foreground) / 0.18)" />
+      <rect x="18" y="38" width="54" height="28" rx="6" fill="hsl(var(--game-train))" stroke="hsl(var(--foreground) / 0.45)" strokeWidth="2" />
+      <rect x="20" y="24" width="24" height="20" rx="4" fill="hsl(var(--primary))" stroke="hsl(var(--foreground) / 0.45)" strokeWidth="2" />
+      <rect x="26" y="29" width="12" height="9" rx="2" fill="hsl(var(--background) / 0.8)" />
+      <rect x="66" y="45" width="14" height="14" rx="3" fill="hsl(var(--destructive))" stroke="hsl(var(--foreground) / 0.45)" strokeWidth="2" />
+      <polygon points="80,48 93,55 80,62" fill="hsl(var(--destructive))" stroke="hsl(var(--foreground) / 0.45)" strokeWidth="2" />
+      <rect x="58" y="27" width="10" height="15" rx="2" fill="hsl(var(--foreground) / 0.75)" />
+      <circle cx="65" cy="20" r="5" fill="hsl(var(--muted-foreground) / 0.35)" />
+      <circle cx="73" cy="15" r="4" fill="hsl(var(--muted-foreground) / 0.25)" />
+      <circle cx="28" cy="70" r="8" fill="hsl(var(--foreground) / 0.82)" />
+      <circle cx="52" cy="70" r="8" fill="hsl(var(--foreground) / 0.82)" />
+      <circle cx="28" cy="70" r="3" fill="hsl(var(--background))" />
+      <circle cx="52" cy="70" r="3" fill="hsl(var(--background))" />
+    </svg>
+  );
+}
+
 // ── Train position helper ──────────────────────────────
-// Returns pixel offset (0-100%) within the grid for smooth animation
+function normalizeAngle(angle: number): number {
+  return ((angle + 180) % 360 + 360) % 360 - 180;
+}
+
+function sideBetween(from: [number, number], to: [number, number]): Direction {
+  const dr = to[0] - from[0];
+  const dc = to[1] - from[1];
+  if (dr === -1) return 'top';
+  if (dr === 1) return 'bottom';
+  if (dc === 1) return 'right';
+  return 'left';
+}
+
+function sidePoint(side: Direction): { x: number; y: number } {
+  switch (side) {
+    case 'top': return { x: 50, y: 0 };
+    case 'right': return { x: 100, y: 50 };
+    case 'bottom': return { x: 50, y: 100 };
+    case 'left': return { x: 0, y: 50 };
+  }
+}
+
+function angleBetween(a: { x: number; y: number }, b: { x: number; y: number }): number {
+  return normalizeAngle(Math.atan2(b.y - a.y, b.x - a.x) * (180 / Math.PI));
+}
+
+const CURVE_GEOMETRY: Record<TrackType, { cx: number; cy: number; sideAngles: Partial<Record<Direction, number>> } | null> = {
+  straight_v: null,
+  straight_h: null,
+  curve_br: { cx: 100, cy: 100, sideAngles: { bottom: 180, right: 270 } },
+  curve_bl: { cx: 0, cy: 100, sideAngles: { bottom: 0, left: 270 } },
+  curve_tr: { cx: 100, cy: 0, sideAngles: { top: 180, right: 90 } },
+  curve_tl: { cx: 0, cy: 0, sideAngles: { top: 0, left: 90 } },
+};
+
+function getTrainVisual(angle: number): { rotation: number; flip: boolean } {
+  const normalized = normalizeAngle(angle);
+  const flip = normalized > 90 || normalized < -90;
+  return {
+    rotation: flip ? normalizeAngle(normalized - 180) : normalized,
+    flip,
+  };
+}
+
+// Returns pixel offset (0-100%) within the grid and a forward-facing tangent angle
 function getTrainPixelPos(
   path: [number, number][],
   index: number,
   progress: number,
-  boardSize: number
+  boardSize: number,
+  grid: CellContent[][]
 ): { x: number; y: number; angle: number } {
-  const [r1, c1] = path[Math.min(index, path.length - 1)];
-  const [r2, c2] = path[Math.min(index + 1, path.length - 1)];
+  const safeIndex = Math.min(index, path.length - 1);
+  const [r, c] = path[safeIndex];
+  const clampedProgress = Math.max(0, Math.min(progress, 1));
   const cellPct = 100 / boardSize;
-  const x = (c1 + (c2 - c1) * progress + 0.5) * cellPct;
-  const y = (r1 + (r2 - r1) * progress + 0.5) * cellPct;
-  const dc = c2 - c1;
-  const dr = r2 - r1;
-  // angle: right=0, down=90, left=180, up=270
-  const angle = Math.atan2(dr, dc) * (180 / Math.PI);
-  return { x, y, angle };
+
+  let local = { x: 50, y: 50 };
+  let angle = 0;
+
+  if (safeIndex === 0 && path.length > 1) {
+    const exitSide = sideBetween(path[0], path[1]);
+    const start = { x: 50, y: 50 };
+    const end = sidePoint(exitSide);
+    local = {
+      x: start.x + (end.x - start.x) * clampedProgress,
+      y: start.y + (end.y - start.y) * clampedProgress,
+    };
+    angle = angleBetween(start, end);
+  } else if (safeIndex === path.length - 1 && path.length > 1) {
+    const entrySide = sideBetween(path[safeIndex], path[safeIndex - 1]);
+    const start = sidePoint(entrySide);
+    const end = { x: 50, y: 50 };
+    local = {
+      x: start.x + (end.x - start.x) * clampedProgress,
+      y: start.y + (end.y - start.y) * clampedProgress,
+    };
+    angle = angleBetween(start, end);
+  } else {
+    const entrySide = sideBetween(path[safeIndex], path[safeIndex - 1]);
+    const exitSide = sideBetween(path[safeIndex], path[safeIndex + 1]);
+    const cellType = grid[r][c] as TrackType;
+    const curve = CURVE_GEOMETRY[cellType];
+
+    if (curve && curve.sideAngles[entrySide] !== undefined && curve.sideAngles[exitSide] !== undefined) {
+      const startAngle = curve.sideAngles[entrySide]!;
+      const endAngle = curve.sideAngles[exitSide]!;
+      const delta = normalizeAngle(endAngle - startAngle);
+      const polar = startAngle + delta * clampedProgress;
+      const rad = (polar * Math.PI) / 180;
+      local = {
+        x: curve.cx + 50 * Math.cos(rad),
+        y: curve.cy + 50 * Math.sin(rad),
+      };
+      angle = normalizeAngle(polar + (delta >= 0 ? 90 : -90));
+    } else {
+      const start = sidePoint(entrySide);
+      const end = sidePoint(exitSide);
+      local = {
+        x: start.x + (end.x - start.x) * clampedProgress,
+        y: start.y + (end.y - start.y) * clampedProgress,
+      };
+      angle = angleBetween(start, end);
+    }
+  }
+
+  return {
+    x: (c + local.x / 100) * cellPct,
+    y: (r + local.y / 100) * cellPct,
+    angle,
+  };
 }
 
 // ── Cell Component ─────────────────────────────────────
