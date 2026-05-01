@@ -611,8 +611,9 @@ const Index = () => {
 
   // ── GAME ──
   const trainPixelPos = trainPath
-    ? getTrainPixelPos(trainPath, trainIndex, trainProgress, boardSize)
+    ? getTrainPixelPos(trainPath, trainIndex, trainProgress, boardSize, grid)
     : null;
+  const trainVisual = trainPixelPos ? getTrainVisual(trainPixelPos.angle) : null;
 
   return (
     <div className="min-h-screen flex flex-col items-center bg-background p-2 md:p-4 gap-2">
@@ -687,13 +688,14 @@ const Index = () => {
               style={{
                 left: `${trainPixelPos.x}%`,
                 top: `${trainPixelPos.y}%`,
-                transform: `translate(-50%, -50%) scaleX(-1) rotate(${trainPixelPos.angle}deg)`,
-                fontSize: `min(${80 / boardSize}vmin, 3rem)`,
+                width: `min(${92 / boardSize}vmin, 3.4rem)`,
+                aspectRatio: '1 / 1',
+                transform: `translate(-50%, -50%) rotate(${trainVisual?.rotation ?? 0}deg) scaleX(${trainVisual?.flip ? -1 : 1})`,
                 filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.3))',
                 transition: 'transform 0.15s ease',
               }}
             >
-              🚂
+              <TrainSVG />
             </div>
           )}
         </div>
