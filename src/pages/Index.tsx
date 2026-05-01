@@ -325,24 +325,19 @@ function CellView({
       onClick={onClick}
       disabled={disabled}
       className={`
-        relative aspect-square w-full border border-border/50 rounded-sm transition-all duration-150
+        relative aspect-square w-full border border-border/50 rounded-sm transition-all duration-150 overflow-hidden
         ${content === 'empty' ? 'bg-game-grass hover:brightness-110 cursor-pointer' : ''}
         ${content === 'obstacle' ? 'bg-game-rock cursor-not-allowed' : ''}
-        ${isStation ? 'cursor-not-allowed' : ''}
+        ${isStation ? 'cursor-not-allowed bg-game-grass' : ''}
         ${isTrack ? 'bg-game-cell cursor-pointer hover:brightness-95' : ''}
         ${isOnPath && !isStation ? 'ring-2 ring-game-train' : ''}
       `}
-      style={isStation ? {
-        backgroundColor: content === 'station_start'
-          ? 'hsl(var(--game-station-start))'
-          : 'hsl(var(--game-station-end))',
-      } : undefined}
     >
       {content === 'station_start' && (
-        <div className="absolute inset-0 flex items-center justify-center text-[min(1.5rem,50%)]">🏠</div>
+        <div className="absolute inset-0"><StationSVG kind="start" /></div>
       )}
       {content === 'station_end' && (
-        <div className="absolute inset-0 flex items-center justify-center text-[min(1.5rem,50%)]">🏠</div>
+        <div className="absolute inset-0"><StationSVG kind="end" /></div>
       )}
       {content === 'obstacle' && (
         <div className="absolute inset-0 flex items-center justify-center">
