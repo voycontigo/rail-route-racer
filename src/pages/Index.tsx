@@ -43,14 +43,18 @@ const DELTAS: Record<Direction, [number, number]> = {
 const BOARD_SIZES = [3, 4, 5, 6, 7, 8, 9, 10];
 
 // ── Board Generation ───────────────────────────────────
+function isPassable(cell: CellContent): boolean {
+  // Cells the train could potentially traverse (not stations/obstacles)
+  return cell !== 'obstacle' && cell !== 'station_start' && cell !== 'station_end';
+}
+
 function isReachable(grid: CellContent[][], size: number): boolean {
   const visited = new Set<string>();
   const queue: [number, number][] = [];
 
-  // Find all empty cells adjacent to start station (0,0)
   for (const [dr, dc] of [[0, 1], [1, 0]]) {
     const r = dr, c = dc;
-    if (r < size && c < size && grid[r][c] !== 'obstacle' && grid[r][c] !== 'station_start' && grid[r][c] !== 'station_end') {
+    if (r < size && c < size && isPassable(grid[r][c])) {
       queue.push([r, c]);
       visited.add(`${r},${c}`);
     }
@@ -58,15 +62,13 @@ function isReachable(grid: CellContent[][], size: number): boolean {
 
   while (queue.length > 0) {
     const [r, c] = queue.shift()!;
-    // Check adjacency to end station
     if ((r === size - 1 && c === size - 2) || (r === size - 2 && c === size - 1)) {
       return true;
     }
     for (const [dr, dc] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
       const nr = r + dr, nc = c + dc;
       if (nr >= 0 && nr < size && nc >= 0 && nc < size && !visited.has(`${nr},${nc}`)) {
-        const cell = grid[nr][nc];
-        if (cell !== 'obstacle' && cell !== 'station_start' && cell !== 'station_end') {
+        if (isPassable(grid[nr][nc])) {
           visited.add(`${nr},${nc}`);
           queue.push([nr, nc]);
         }
@@ -76,7 +78,95 @@ function isReachable(grid: CellContent[][], size: number): boolean {
   return false;
 }
 
-function generateBoard(size: number): CellContent[][] {
+// Reachability that respects tunnel direction (must enter on one side and exit on the opposite)
+function isReachableWithTunnels(grid: CellContent[][], size: number): boolean {
+  const visited = new Set<string>();
+  const queue: [number, number, Direction | null][] = []; // r,c, entry dir into the cell
+
+  for (const [dr, dc, dir] of [[0, 1, 'left'], [1, 0, 'top']] as [number, number, Direction][]) {
+    const r = dr, c = dc;
+    if (r < size && c < size && isPassable(grid[r][c])) {
+      queue.push([r, c, dir]);
+      visited.add(`${r},${c},${dir}`);
+    }
+  }
+
+  while (queue.length > 0) {
+    const [r, c, entry] = queue.shift()!;
+    if ((r === size - 1 && c === size - 2) || (r === size - 2 && c === size - 1)) {
+      return true;
+    }
+    const cell = grid[r][c];
+    let allowedExits: Direction[] = ['top', 'right', 'bottom', 'left'];
+    if (cell === 'tunnel_h') {
+      if (entry !== 'left' && entry !== 'right') continue;
+      allowedExits = [OPPOSITE[entry]];
+    } else if (cell === 'tunnel_v') {
+      if (entry !== 'top' && entry !== 'bottom') continue;
+      allowedExits = [OPPOSITE[entry]];
+    }
+    for (const dir of allowedExits) {
+      const [dr, dc] = DELTAS[dir];
+      const nr = r + dr, nc = c + dc;
+      if (nr < 0 || nr >= size || nc < 0 || nc >= size) continue;
+      if (!isPassable(grid[nr][nc])) continue;
+      const nextEntry = OPPOSITE[dir];
+      const key = `${nr},${nc},${nextEntry}`;
+      if (visited.has(key)) continue;
+      visited.add(key);
+      queue.push([nr, nc, nextEntry]);
+    }
+  }
+  return false;
+}
+
+function placeTunnels(grid: CellContent[][], size: number, count: number): void {
+  let placed = 0;
+  let attempts = 0;
+  while (placed < count && attempts < 300) {
+    attempts++;
+    const r = Math.floor(Math.random() * size);
+    const c = Math.floor(Math.random() * size);
+    if (grid[r][c] !== 'empty') continue;
+    const orientation: TunnelType = Math.random() < 0.5 ? 'tunnel_h' : 'tunnel_v';
+    // Check entry/exit cells exist and are not obstacle/station/tunnel
+    const sides: [number, number][] = orientation === 'tunnel_h'
+      ? [[r, c - 1], [r, c + 1]]
+      : [[r - 1, c], [r + 1, c]];
+    let ok = true;
+    for (const [nr, nc] of sides) {
+      if (nr < 0 || nr >= size || nc < 0 || nc >= size) { ok = false; break; }
+      const nc2 = grid[nr][nc];
+      if (nc2 === 'obstacle' || nc2 === 'tunnel_h' || nc2 === 'tunnel_v') { ok = false; break; }
+    }
+    if (!ok) continue;
+    grid[r][c] = orientation;
+    if (!isReachableWithTunnels(grid, size)) {
+      grid[r][c] = 'empty';
+    } else {
+      placed++;
+    }
+  }
+}
+
+function placeCoal(grid: CellContent[][], size: number, count: number): Set<string> {
+  const coal = new Set<string>();
+  let placed = 0;
+  let attempts = 0;
+  while (placed < count && attempts < 200) {
+    attempts++;
+    const r = Math.floor(Math.random() * size);
+    const c = Math.floor(Math.random() * size);
+    if (grid[r][c] !== 'empty') continue;
+    const key = `${r},${c}`;
+    if (coal.has(key)) continue;
+    coal.add(key);
+    placed++;
+  }
+  return coal;
+}
+
+function generateBoard(size: number, difficulty: Difficulty): { grid: CellContent[][]; coal: Set<string> } {
   const grid: CellContent[][] = Array.from({ length: size }, () => Array(size).fill('empty') as CellContent[]);
   grid[0][0] = 'station_start';
   grid[size - 1][size - 1] = 'station_end';
@@ -98,7 +188,19 @@ function generateBoard(size: number): CellContent[][] {
     }
     attempts++;
   }
-  return grid;
+
+  if (difficulty === 'medium' || difficulty === 'hard') {
+    const tunnelCount = size <= 4 ? 1 : size <= 6 ? 2 : 3;
+    placeTunnels(grid, size, tunnelCount);
+  }
+
+  let coal = new Set<string>();
+  if (difficulty === 'hard') {
+    const coalCount = Math.max(2, Math.floor(size * 0.7));
+    coal = placeCoal(grid, size, coalCount);
+  }
+
+  return { grid, coal };
 }
 
 // ── Path Finding ───────────────────────────────────────
