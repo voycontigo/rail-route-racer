@@ -26,6 +26,8 @@ const TRACK_CONNECTIONS: Record<string, Direction[]> = {
   curve_bl: ['bottom', 'left'],
   curve_tr: ['top', 'right'],
   curve_tl: ['top', 'left'],
+  tunnel_h: ['left', 'right'],
+  tunnel_v: ['top', 'bottom'],
   station_start: ['right', 'bottom'],
   station_end: ['left', 'top'],
 };
