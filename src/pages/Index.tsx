@@ -3,9 +3,11 @@ import { Button } from '@/components/ui/button';
 
 // ── Types ──────────────────────────────────────────────
 type TrackType = 'straight_v' | 'straight_h' | 'curve_br' | 'curve_bl' | 'curve_tr' | 'curve_tl';
-type CellContent = 'empty' | 'obstacle' | 'station_start' | 'station_end' | TrackType;
+type TunnelType = 'tunnel_h' | 'tunnel_v';
+type CellContent = 'empty' | 'obstacle' | 'station_start' | 'station_end' | TrackType | TunnelType;
 type Direction = 'top' | 'right' | 'bottom' | 'left';
 type GameScreen = 'menu' | 'playing' | 'animating' | 'success' | 'fail';
+type Difficulty = 'easy' | 'medium' | 'hard';
 
 // ── Constants ──────────────────────────────────────────
 const PIECE_INFO: { type: TrackType; name: string }[] = [
