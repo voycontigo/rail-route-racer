@@ -702,7 +702,7 @@ const Index = () => {
                 style={{
                   fontSize: `min(${120 / boardSize}vmin, 4.5rem)`,
                   lineHeight: 1,
-                  transform: `scaleX(${trainVisual?.flip ? -1 : 1})`,
+                  transform: `scaleX(${trainVisual?.flip ? 1 : -1})`,
                 }}
               >
                 🚂
