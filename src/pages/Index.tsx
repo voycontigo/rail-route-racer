@@ -688,15 +688,24 @@ const Index = () => {
               style={{
                 left: `${trainPixelPos.x}%`,
                 top: `${trainPixelPos.y}%`,
-                width: `min(${92 / boardSize}vmin, 3.4rem)`,
+              width: `min(${140 / boardSize}vmin, 5rem)`,
                 aspectRatio: '1 / 1',
                 transform: `translate(-50%, -50%) rotate(${trainVisual?.rotation ?? 0}deg)`,
                 filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.3))',
                 transition: 'transform 0.15s ease',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
               }}
             >
-              <div className="w-full h-full" style={{ transform: `scaleX(${trainVisual?.flip ? -1 : 1})` }}>
-                <TrainSVG />
+              <div
+                style={{
+                  fontSize: `min(${120 / boardSize}vmin, 4.5rem)`,
+                  lineHeight: 1,
+                  transform: `scaleX(${trainVisual?.flip ? -1 : 1})`,
+                }}
+              >
+                🚂
               </div>
             </div>
           )}
