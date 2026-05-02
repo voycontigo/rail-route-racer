@@ -391,6 +391,49 @@ function StationSVG({ kind }: { kind: 'start' | 'end' }) {
   );
 }
 
+// Tunnel SVG: a mountain with a tunnel opening, forces direction
+function TunnelSVG({ orientation }: { orientation: 'h' | 'v' }) {
+  return (
+    <svg viewBox="0 0 100 100" className="w-full h-full" style={{ display: 'block' }}>
+      {orientation === 'h' ? (
+        <>
+          {/* Track underneath going horizontal */}
+          <line x1="0" y1="36" x2="100" y2="36" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
+          <line x1="0" y1="64" x2="100" y2="64" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
+          {/* Mountain */}
+          <polygon points="0,90 18,30 35,55 50,15 65,55 82,30 100,90" fill="#5D4037" stroke="#3E2723" strokeWidth="2" />
+          <polygon points="20,55 50,22 80,55 70,55 50,35 30,55" fill="#8D6E63" opacity="0.7" />
+          {/* Tunnel openings on left and right */}
+          <path d="M 0,80 L 0,40 Q 0,20 20,20 L 20,80 Z" fill="#1A1A1A" stroke="#3E2723" strokeWidth="2" />
+          <path d="M 100,80 L 100,40 Q 100,20 80,20 L 80,80 Z" fill="#1A1A1A" stroke="#3E2723" strokeWidth="2" />
+        </>
+      ) : (
+        <>
+          <line x1="36" y1="0" x2="36" y2="100" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
+          <line x1="64" y1="0" x2="64" y2="100" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
+          <polygon points="10,0 70,18 45,35 85,50 45,65 70,82 10,100 90,100 90,0" fill="#5D4037" stroke="#3E2723" strokeWidth="2" />
+          <path d="M 80,0 L 40,0 Q 20,0 20,20 L 80,20 Z" fill="#1A1A1A" stroke="#3E2723" strokeWidth="2" />
+          <path d="M 80,100 L 40,100 Q 20,100 20,80 L 80,80 Z" fill="#1A1A1A" stroke="#3E2723" strokeWidth="2" />
+        </>
+      )}
+    </svg>
+  );
+}
+
+// Coal pile overlay
+function CoalSVG() {
+  return (
+    <svg viewBox="0 0 100 100" className="w-full h-full" style={{ display: 'block' }}>
+      <ellipse cx="50" cy="78" rx="28" ry="6" fill="rgba(0,0,0,0.25)" />
+      <polygon points="22,75 50,40 78,75" fill="#212121" stroke="#000" strokeWidth="1.5" />
+      <polygon points="32,72 50,48 68,72" fill="#424242" />
+      <circle cx="42" cy="62" r="4" fill="#616161" />
+      <circle cx="58" cy="68" r="3" fill="#616161" />
+      <circle cx="50" cy="55" r="3" fill="#757575" opacity="0.7" />
+    </svg>
+  );
+}
+
 function TrainSVG() {
   return (
     <svg viewBox="0 0 100 100" className="w-full h-full" style={{ display: 'block' }}>
