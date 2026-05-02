@@ -638,24 +638,43 @@ function CellView({
 }
 
 // ── Main Component ─────────────────────────────────────
+const DIFFICULTIES: { id: Difficulty; label: string; emoji: string; desc: string }[] = [
+  { id: 'easy', label: 'Fácil', emoji: '🟢', desc: 'Solo vías' },
+  { id: 'medium', label: 'Medio', emoji: '🟡', desc: 'Con túneles' },
+  { id: 'hard', label: 'Difícil', emoji: '🔴', desc: 'Túneles + combustible' },
+];
+
+const FUEL_PER_COAL = 6; // cells of fuel each coal pickup grants
+const INITIAL_FUEL_CELLS = 8; // initial fuel in number of cells
+
 const Index = () => {
   const [screen, setScreen] = useState<GameScreen>('menu');
   const [boardSize, setBoardSize] = useState(5);
+  const [difficulty, setDifficulty] = useState<Difficulty>('easy');
   const [grid, setGrid] = useState<CellContent[][]>([]);
+  const [coal, setCoal] = useState<Set<string>>(new Set());
+  const [collectedCoal, setCollectedCoal] = useState<Set<string>>(new Set());
   const [selectedPiece, setSelectedPiece] = useState<TrackType>('straight_v');
   const [trainPath, setTrainPath] = useState<[number, number][] | null>(null);
   const [trainIndex, setTrainIndex] = useState(0);
   const [trainProgress, setTrainProgress] = useState(0); // 0..1 interpolation
+  const [fuel, setFuel] = useState(INITIAL_FUEL_CELLS);
+  const [maxFuel] = useState(INITIAL_FUEL_CELLS);
   const [message, setMessage] = useState('');
   const animFrameRef = useRef<number>(0);
   const lastTimeRef = useRef<number>(0);
 
-  const startGame = useCallback((size: number) => {
+  const startGame = useCallback((size: number, diff: Difficulty) => {
+    const { grid: newGrid, coal: newCoal } = generateBoard(size, diff);
     setBoardSize(size);
-    setGrid(generateBoard(size));
+    setDifficulty(diff);
+    setGrid(newGrid);
+    setCoal(newCoal);
+    setCollectedCoal(new Set());
     setScreen('playing');
     setTrainPath(null);
     setTrainIndex(0);
+    setFuel(INITIAL_FUEL_CELLS);
     setMessage('');
     setSelectedPiece('straight_v');
   }, []);
@@ -664,7 +683,7 @@ const Index = () => {
     if (screen !== 'playing') return;
     setGrid(prev => {
       const cell = prev[r][c];
-      if (cell === 'obstacle' || cell === 'station_start' || cell === 'station_end') return prev;
+      if (cell === 'obstacle' || cell === 'station_start' || cell === 'station_end' || cell === 'tunnel_h' || cell === 'tunnel_v') return prev;
       const newGrid = prev.map(row => [...row]);
       newGrid[r][c] = cell === 'empty' ? selectedPiece : 'empty';
       return newGrid;
@@ -674,30 +693,47 @@ const Index = () => {
 
   const handleArranca = useCallback(() => {
     const path = findPath(grid, boardSize);
-    if (path) {
-      setTrainPath(path);
-      setTrainIndex(0);
-      setScreen('animating');
-      setMessage('');
-    } else {
+    if (!path) {
       setMessage('¡Las vías no conectan las estaciones! Intenta de nuevo. 🚧');
+      return;
     }
-  }, [grid, boardSize]);
+    // Validate that all tunnels are part of the path (medium/hard)
+    if (difficulty !== 'easy') {
+      const pathSet = new Set(path.map(([r, c]) => `${r},${c}`));
+      for (let r = 0; r < boardSize; r++) {
+        for (let c = 0; c < boardSize; c++) {
+          const cell = grid[r][c];
+          if ((cell === 'tunnel_h' || cell === 'tunnel_v') && !pathSet.has(`${r},${c}`)) {
+            setMessage('¡El tren debe pasar por todos los túneles! 🚇');
+            return;
+          }
+        }
+      }
+    }
+    setTrainPath(path);
+    setTrainIndex(0);
+    setCollectedCoal(new Set());
+    setFuel(INITIAL_FUEL_CELLS);
+    setScreen('animating');
+    setMessage('');
+  }, [grid, boardSize, difficulty]);
 
   const handleClear = useCallback(() => {
     setGrid(prev => prev.map(row => row.map(cell => {
-      if (cell === 'obstacle' || cell === 'station_start' || cell === 'station_end' || cell === 'empty') return cell;
+      if (cell === 'obstacle' || cell === 'station_start' || cell === 'station_end' || cell === 'empty' || cell === 'tunnel_h' || cell === 'tunnel_v') return cell;
       return 'empty';
     })));
     setTrainPath(null);
     setTrainIndex(0);
+    setCollectedCoal(new Set());
+    setFuel(INITIAL_FUEL_CELLS);
     setScreen('playing');
     setMessage('');
   }, []);
 
   const handleNewBoard = useCallback(() => {
-    startGame(boardSize);
-  }, [boardSize, startGame]);
+    startGame(boardSize, difficulty);
+  }, [boardSize, difficulty, startGame]);
 
   // Train animation with requestAnimationFrame for smooth movement
   useEffect(() => {
@@ -706,6 +742,21 @@ const Index = () => {
     lastTimeRef.current = 0;
     let currentIndex = 0;
     let currentProgress = 0;
+    let currentFuel = INITIAL_FUEL_CELLS;
+    const collected = new Set<string>();
+    const isHard = difficulty === 'hard';
+
+    // Helper: when arriving at a new cell, decrement fuel & check coal
+    const onArriveAtCell = (idx: number): boolean => {
+      const [r, c] = trainPath[idx];
+      const key = `${r},${c}`;
+      if (coal.has(key) && !collected.has(key)) {
+        collected.add(key);
+        currentFuel = Math.min(maxFuel, currentFuel + FUEL_PER_COAL);
+        setCollectedCoal(new Set(collected));
+      }
+      return true;
+    };
 
     const tick = (time: number) => {
       if (!lastTimeRef.current) lastTimeRef.current = time;
@@ -716,6 +767,19 @@ const Index = () => {
       while (currentProgress >= 1 && currentIndex < trainPath.length - 1) {
         currentProgress -= 1;
         currentIndex++;
+        if (isHard) {
+          currentFuel -= 1;
+          setFuel(Math.max(0, currentFuel));
+          onArriveAtCell(currentIndex);
+          if (currentFuel <= 0 && currentIndex < trainPath.length - 1) {
+            // Out of fuel before reaching the destination
+            setTrainIndex(currentIndex);
+            setTrainProgress(0);
+            setScreen('fail');
+            setMessage('¡Te has quedado sin combustible! ⛽');
+            return;
+          }
+        }
       }
 
       if (currentIndex >= trainPath.length - 1 && currentProgress >= 1) {
@@ -732,12 +796,12 @@ const Index = () => {
 
     animFrameRef.current = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(animFrameRef.current);
-  }, [screen, trainPath]);
+  }, [screen, trainPath, difficulty, coal, maxFuel]);
 
   // ── MENU ──
   if (screen === 'menu') {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center gap-8 p-4 bg-background">
+      <div className="min-h-screen flex flex-col items-center justify-center gap-6 p-4 bg-background">
         <div className="text-center animate-bounce-in">
           <div className="text-6xl mb-4">🚂</div>
           <h1 className="text-4xl md:text-6xl font-bold text-primary font-game">
@@ -749,14 +813,31 @@ const Index = () => {
         </div>
 
         <div className="w-full max-w-md">
-          <p className="text-center text-foreground font-game font-semibold text-lg mb-4">
-            Elige el tamaño del tablero:
+          <p className="text-center text-foreground font-game font-semibold text-base mb-3">
+            Dificultad:
+          </p>
+          <div className="grid grid-cols-3 gap-2 mb-5">
+            {DIFFICULTIES.map(d => (
+              <Button
+                key={d.id}
+                onClick={() => setDifficulty(d.id)}
+                variant={difficulty === d.id ? 'default' : 'outline'}
+                className="font-game font-bold h-auto py-2 flex flex-col gap-0.5"
+              >
+                <span className="text-base">{d.emoji} {d.label}</span>
+                <span className="text-[10px] font-normal opacity-80">{d.desc}</span>
+              </Button>
+            ))}
+          </div>
+
+          <p className="text-center text-foreground font-game font-semibold text-base mb-3">
+            Tamaño del tablero:
           </p>
           <div className="grid grid-cols-4 gap-3">
             {BOARD_SIZES.map(size => (
               <Button
                 key={size}
-                onClick={() => startGame(size)}
+                onClick={() => startGame(size, difficulty)}
                 variant="outline"
                 className="text-lg font-game font-bold h-14 hover:bg-primary hover:text-primary-foreground transition-colors"
               >
@@ -774,6 +855,9 @@ const Index = () => {
     ? getTrainPixelPos(trainPath, trainIndex, trainProgress, boardSize, grid)
     : null;
   const trainVisual = trainPixelPos ? getTrainVisual(trainPixelPos.angle) : null;
+  const fuelPct = Math.max(0, Math.min(100, (fuel / maxFuel) * 100));
+  const fuelColor = fuelPct > 50 ? 'bg-green-500' : fuelPct > 25 ? 'bg-yellow-500' : 'bg-red-500';
+  const diffInfo = DIFFICULTIES.find(d => d.id === difficulty)!;
 
   return (
     <div className="min-h-screen flex flex-col items-center bg-background p-2 md:p-4 gap-2">
@@ -782,13 +866,29 @@ const Index = () => {
         <Button variant="ghost" onClick={() => setScreen('menu')} className="font-game text-sm">
           ← Menú
         </Button>
-        <h2 className="font-game font-bold text-lg text-primary flex-1 text-center">
-          🚂 Tablero {boardSize}×{boardSize}
+        <h2 className="font-game font-bold text-base md:text-lg text-primary flex-1 text-center">
+          {diffInfo.emoji} {boardSize}×{boardSize}
         </h2>
         <Button variant="ghost" onClick={handleNewBoard} className="font-game text-sm">
           🔄 Nuevo
         </Button>
       </div>
+
+      {/* Fuel bar (hard only) */}
+      {difficulty === 'hard' && (
+        <div className="w-full max-w-md flex items-center gap-2 px-2">
+          <span className="text-xl">⛽</span>
+          <div className="flex-1 h-4 bg-muted rounded-full overflow-hidden border border-border">
+            <div
+              className={`h-full ${fuelColor} transition-all duration-200`}
+              style={{ width: `${fuelPct}%` }}
+            />
+          </div>
+          <span className="font-game font-bold text-sm text-foreground w-10 text-right">
+            {fuel}/{maxFuel}
+          </span>
+        </div>
+      )}
 
       {/* Piece Palette */}
       <div className="flex gap-1 md:gap-2 flex-wrap justify-center">
@@ -830,19 +930,24 @@ const Index = () => {
           }}
         >
           {grid.map((row, r) =>
-            row.map((cell, c) => (
-              <CellView
-                key={`${r}-${c}`}
-                content={cell}
-                onClick={() => handleCellClick(r, c)}
-                isOnPath={trainPath?.some(([pr, pc]) => pr === r && pc === c) ?? false}
-                disabled={screen !== 'playing'}
-              />
-            ))
+            row.map((cell, c) => {
+              const key = `${r},${c}`;
+              const showCoal = coal.has(key) && !collectedCoal.has(key);
+              return (
+                <CellView
+                  key={`${r}-${c}`}
+                  content={cell}
+                  onClick={() => handleCellClick(r, c)}
+                  isOnPath={trainPath?.some(([pr, pc]) => pr === r && pc === c) ?? false}
+                  disabled={screen !== 'playing'}
+                  hasCoal={showCoal}
+                />
+              );
+            })
           )}
 
           {/* Train overlay — positioned absolutely over the grid */}
-          {trainPixelPos && (screen === 'animating' || screen === 'success') && (
+          {trainPixelPos && (screen === 'animating' || screen === 'success' || screen === 'fail') && (
             <div
               className="absolute pointer-events-none z-20"
               style={{
@@ -884,6 +989,15 @@ const Index = () => {
         <div className="text-center animate-bounce-in">
           <p className="text-2xl md:text-3xl font-game font-bold text-primary">
             🎉 ¡El tren llegó a su destino! 🎉
+          </p>
+        </div>
+      )}
+
+      {/* Fail message */}
+      {screen === 'fail' && (
+        <div className="text-center animate-bounce-in">
+          <p className="text-xl md:text-2xl font-game font-bold text-destructive">
+            💥 ¡Misión fallida!
           </p>
         </div>
       )}
