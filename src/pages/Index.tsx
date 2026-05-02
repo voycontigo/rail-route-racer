@@ -3,9 +3,11 @@ import { Button } from '@/components/ui/button';
 
 // ── Types ──────────────────────────────────────────────
 type TrackType = 'straight_v' | 'straight_h' | 'curve_br' | 'curve_bl' | 'curve_tr' | 'curve_tl';
-type CellContent = 'empty' | 'obstacle' | 'station_start' | 'station_end' | TrackType;
+type TunnelType = 'tunnel_h' | 'tunnel_v';
+type CellContent = 'empty' | 'obstacle' | 'station_start' | 'station_end' | TrackType | TunnelType;
 type Direction = 'top' | 'right' | 'bottom' | 'left';
 type GameScreen = 'menu' | 'playing' | 'animating' | 'success' | 'fail';
+type Difficulty = 'easy' | 'medium' | 'hard';
 
 // ── Constants ──────────────────────────────────────────
 const PIECE_INFO: { type: TrackType; name: string }[] = [
@@ -24,6 +26,8 @@ const TRACK_CONNECTIONS: Record<string, Direction[]> = {
   curve_bl: ['bottom', 'left'],
   curve_tr: ['top', 'right'],
   curve_tl: ['top', 'left'],
+  tunnel_h: ['left', 'right'],
+  tunnel_v: ['top', 'bottom'],
   station_start: ['right', 'bottom'],
   station_end: ['left', 'top'],
 };
@@ -39,14 +43,18 @@ const DELTAS: Record<Direction, [number, number]> = {
 const BOARD_SIZES = [3, 4, 5, 6, 7, 8, 9, 10];
 
 // ── Board Generation ───────────────────────────────────
+function isPassable(cell: CellContent): boolean {
+  // Cells the train could potentially traverse (not stations/obstacles)
+  return cell !== 'obstacle' && cell !== 'station_start' && cell !== 'station_end';
+}
+
 function isReachable(grid: CellContent[][], size: number): boolean {
   const visited = new Set<string>();
   const queue: [number, number][] = [];
 
-  // Find all empty cells adjacent to start station (0,0)
   for (const [dr, dc] of [[0, 1], [1, 0]]) {
     const r = dr, c = dc;
-    if (r < size && c < size && grid[r][c] !== 'obstacle' && grid[r][c] !== 'station_start' && grid[r][c] !== 'station_end') {
+    if (r < size && c < size && isPassable(grid[r][c])) {
       queue.push([r, c]);
       visited.add(`${r},${c}`);
     }
@@ -54,15 +62,13 @@ function isReachable(grid: CellContent[][], size: number): boolean {
 
   while (queue.length > 0) {
     const [r, c] = queue.shift()!;
-    // Check adjacency to end station
     if ((r === size - 1 && c === size - 2) || (r === size - 2 && c === size - 1)) {
       return true;
     }
     for (const [dr, dc] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
       const nr = r + dr, nc = c + dc;
       if (nr >= 0 && nr < size && nc >= 0 && nc < size && !visited.has(`${nr},${nc}`)) {
-        const cell = grid[nr][nc];
-        if (cell !== 'obstacle' && cell !== 'station_start' && cell !== 'station_end') {
+        if (isPassable(grid[nr][nc])) {
           visited.add(`${nr},${nc}`);
           queue.push([nr, nc]);
         }
@@ -72,7 +78,95 @@ function isReachable(grid: CellContent[][], size: number): boolean {
   return false;
 }
 
-function generateBoard(size: number): CellContent[][] {
+// Reachability that respects tunnel direction (must enter on one side and exit on the opposite)
+function isReachableWithTunnels(grid: CellContent[][], size: number): boolean {
+  const visited = new Set<string>();
+  const queue: [number, number, Direction | null][] = []; // r,c, entry dir into the cell
+
+  for (const [dr, dc, dir] of [[0, 1, 'left'], [1, 0, 'top']] as [number, number, Direction][]) {
+    const r = dr, c = dc;
+    if (r < size && c < size && isPassable(grid[r][c])) {
+      queue.push([r, c, dir]);
+      visited.add(`${r},${c},${dir}`);
+    }
+  }
+
+  while (queue.length > 0) {
+    const [r, c, entry] = queue.shift()!;
+    if ((r === size - 1 && c === size - 2) || (r === size - 2 && c === size - 1)) {
+      return true;
+    }
+    const cell = grid[r][c];
+    let allowedExits: Direction[] = ['top', 'right', 'bottom', 'left'];
+    if (cell === 'tunnel_h') {
+      if (entry !== 'left' && entry !== 'right') continue;
+      allowedExits = [OPPOSITE[entry]];
+    } else if (cell === 'tunnel_v') {
+      if (entry !== 'top' && entry !== 'bottom') continue;
+      allowedExits = [OPPOSITE[entry]];
+    }
+    for (const dir of allowedExits) {
+      const [dr, dc] = DELTAS[dir];
+      const nr = r + dr, nc = c + dc;
+      if (nr < 0 || nr >= size || nc < 0 || nc >= size) continue;
+      if (!isPassable(grid[nr][nc])) continue;
+      const nextEntry = OPPOSITE[dir];
+      const key = `${nr},${nc},${nextEntry}`;
+      if (visited.has(key)) continue;
+      visited.add(key);
+      queue.push([nr, nc, nextEntry]);
+    }
+  }
+  return false;
+}
+
+function placeTunnels(grid: CellContent[][], size: number, count: number): void {
+  let placed = 0;
+  let attempts = 0;
+  while (placed < count && attempts < 300) {
+    attempts++;
+    const r = Math.floor(Math.random() * size);
+    const c = Math.floor(Math.random() * size);
+    if (grid[r][c] !== 'empty') continue;
+    const orientation: TunnelType = Math.random() < 0.5 ? 'tunnel_h' : 'tunnel_v';
+    // Check entry/exit cells exist and are not obstacle/station/tunnel
+    const sides: [number, number][] = orientation === 'tunnel_h'
+      ? [[r, c - 1], [r, c + 1]]
+      : [[r - 1, c], [r + 1, c]];
+    let ok = true;
+    for (const [nr, nc] of sides) {
+      if (nr < 0 || nr >= size || nc < 0 || nc >= size) { ok = false; break; }
+      const nc2 = grid[nr][nc];
+      if (nc2 === 'obstacle' || nc2 === 'tunnel_h' || nc2 === 'tunnel_v') { ok = false; break; }
+    }
+    if (!ok) continue;
+    grid[r][c] = orientation;
+    if (!isReachableWithTunnels(grid, size)) {
+      grid[r][c] = 'empty';
+    } else {
+      placed++;
+    }
+  }
+}
+
+function placeCoal(grid: CellContent[][], size: number, count: number): Set<string> {
+  const coal = new Set<string>();
+  let placed = 0;
+  let attempts = 0;
+  while (placed < count && attempts < 200) {
+    attempts++;
+    const r = Math.floor(Math.random() * size);
+    const c = Math.floor(Math.random() * size);
+    if (grid[r][c] !== 'empty') continue;
+    const key = `${r},${c}`;
+    if (coal.has(key)) continue;
+    coal.add(key);
+    placed++;
+  }
+  return coal;
+}
+
+function generateBoard(size: number, difficulty: Difficulty): { grid: CellContent[][]; coal: Set<string> } {
   const grid: CellContent[][] = Array.from({ length: size }, () => Array(size).fill('empty') as CellContent[]);
   grid[0][0] = 'station_start';
   grid[size - 1][size - 1] = 'station_end';
@@ -94,7 +188,19 @@ function generateBoard(size: number): CellContent[][] {
     }
     attempts++;
   }
-  return grid;
+
+  if (difficulty === 'medium' || difficulty === 'hard') {
+    const tunnelCount = size <= 4 ? 1 : size <= 6 ? 2 : 3;
+    placeTunnels(grid, size, tunnelCount);
+  }
+
+  let coal = new Set<string>();
+  if (difficulty === 'hard') {
+    const coalCount = Math.max(2, Math.floor(size * 0.7));
+    coal = placeCoal(grid, size, coalCount);
+  }
+
+  return { grid, coal };
 }
 
 // ── Path Finding ───────────────────────────────────────
@@ -285,6 +391,49 @@ function StationSVG({ kind }: { kind: 'start' | 'end' }) {
   );
 }
 
+// Tunnel SVG: a mountain with a tunnel opening, forces direction
+function TunnelSVG({ orientation }: { orientation: 'h' | 'v' }) {
+  return (
+    <svg viewBox="0 0 100 100" className="w-full h-full" style={{ display: 'block' }}>
+      {orientation === 'h' ? (
+        <>
+          {/* Track underneath going horizontal */}
+          <line x1="0" y1="36" x2="100" y2="36" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
+          <line x1="0" y1="64" x2="100" y2="64" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
+          {/* Mountain */}
+          <polygon points="0,90 18,30 35,55 50,15 65,55 82,30 100,90" fill="#5D4037" stroke="#3E2723" strokeWidth="2" />
+          <polygon points="20,55 50,22 80,55 70,55 50,35 30,55" fill="#8D6E63" opacity="0.7" />
+          {/* Tunnel openings on left and right */}
+          <path d="M 0,80 L 0,40 Q 0,20 20,20 L 20,80 Z" fill="#1A1A1A" stroke="#3E2723" strokeWidth="2" />
+          <path d="M 100,80 L 100,40 Q 100,20 80,20 L 80,80 Z" fill="#1A1A1A" stroke="#3E2723" strokeWidth="2" />
+        </>
+      ) : (
+        <>
+          <line x1="36" y1="0" x2="36" y2="100" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
+          <line x1="64" y1="0" x2="64" y2="100" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
+          <polygon points="10,0 70,18 45,35 85,50 45,65 70,82 10,100 90,100 90,0" fill="#5D4037" stroke="#3E2723" strokeWidth="2" />
+          <path d="M 80,0 L 40,0 Q 20,0 20,20 L 80,20 Z" fill="#1A1A1A" stroke="#3E2723" strokeWidth="2" />
+          <path d="M 80,100 L 40,100 Q 20,100 20,80 L 80,80 Z" fill="#1A1A1A" stroke="#3E2723" strokeWidth="2" />
+        </>
+      )}
+    </svg>
+  );
+}
+
+// Coal pile overlay
+function CoalSVG() {
+  return (
+    <svg viewBox="0 0 100 100" className="w-full h-full" style={{ display: 'block' }}>
+      <ellipse cx="50" cy="78" rx="28" ry="6" fill="rgba(0,0,0,0.25)" />
+      <polygon points="22,75 50,40 78,75" fill="#212121" stroke="#000" strokeWidth="1.5" />
+      <polygon points="32,72 50,48 68,72" fill="#424242" />
+      <circle cx="42" cy="62" r="4" fill="#616161" />
+      <circle cx="58" cy="68" r="3" fill="#616161" />
+      <circle cx="50" cy="55" r="3" fill="#757575" opacity="0.7" />
+    </svg>
+  );
+}
+
 function TrainSVG() {
   return (
     <svg viewBox="0 0 100 100" className="w-full h-full" style={{ display: 'block' }}>
@@ -425,26 +574,30 @@ function CellView({
   onClick,
   isOnPath,
   disabled,
+  hasCoal,
 }: {
   content: CellContent;
   onClick: () => void;
   isOnPath: boolean;
   disabled: boolean;
+  hasCoal: boolean;
 }) {
   const isTrack = PIECE_INFO.some(p => p.type === content);
+  const isTunnel = content === 'tunnel_h' || content === 'tunnel_v';
   const isStation = content === 'station_start' || content === 'station_end';
 
   return (
     <button
       onClick={onClick}
-      disabled={disabled}
+      disabled={disabled || isTunnel}
       className={`
         relative aspect-square w-full border border-border/50 rounded-sm transition-all duration-150 overflow-hidden
         ${content === 'empty' ? 'bg-game-grass hover:brightness-110 cursor-pointer' : ''}
         ${content === 'obstacle' ? 'bg-game-rock cursor-not-allowed' : ''}
         ${isStation ? 'cursor-not-allowed bg-game-grass' : ''}
+        ${isTunnel ? 'bg-game-grass cursor-not-allowed' : ''}
         ${isTrack ? 'bg-game-cell cursor-pointer hover:brightness-95' : ''}
-        ${isOnPath && !isStation ? 'ring-2 ring-game-train' : ''}
+        ${isOnPath && !isStation && !isTunnel ? 'ring-2 ring-game-train' : ''}
       `}
     >
       {content === 'station_start' && (
@@ -456,14 +609,11 @@ function CellView({
       {content === 'obstacle' && (
         <div className="absolute inset-0 flex items-center justify-center">
           <svg viewBox="0 0 100 100" className="w-[85%] h-[85%]">
-            {/* Large rock shape */}
             <polygon points="50,8 82,25 90,55 75,85 45,92 15,78 8,45 25,18" fill="#78909C" />
             <polygon points="50,14 76,28 83,53 70,78 47,84 22,72 15,45 30,22" fill="#90A4AE" />
-            {/* Cracks */}
             <line x1="40" y1="30" x2="55" y2="55" stroke="#607D8B" strokeWidth="2" />
             <line x1="55" y1="55" x2="45" y2="70" stroke="#607D8B" strokeWidth="2" />
             <line x1="55" y1="55" x2="70" y2="60" stroke="#607D8B" strokeWidth="2" />
-            {/* Highlight */}
             <polygon points="35,22 50,18 45,32" fill="#B0BEC5" opacity="0.6" />
           </svg>
         </div>
@@ -473,29 +623,58 @@ function CellView({
           <TrackSVG type={content as TrackType} />
         </div>
       )}
+      {isTunnel && (
+        <div className="absolute inset-0">
+          <TunnelSVG orientation={content === 'tunnel_h' ? 'h' : 'v'} />
+        </div>
+      )}
+      {hasCoal && !isStation && !isTunnel && (
+        <div className="absolute inset-0 pointer-events-none flex items-end justify-center">
+          <div className="w-[55%] h-[55%]"><CoalSVG /></div>
+        </div>
+      )}
     </button>
   );
 }
 
 // ── Main Component ─────────────────────────────────────
+const DIFFICULTIES: { id: Difficulty; label: string; emoji: string; desc: string }[] = [
+  { id: 'easy', label: 'Fácil', emoji: '🟢', desc: 'Solo vías' },
+  { id: 'medium', label: 'Medio', emoji: '🟡', desc: 'Con túneles' },
+  { id: 'hard', label: 'Difícil', emoji: '🔴', desc: 'Túneles + combustible' },
+];
+
+const FUEL_PER_COAL = 6; // cells of fuel each coal pickup grants
+const INITIAL_FUEL_CELLS = 8; // initial fuel in number of cells
+
 const Index = () => {
   const [screen, setScreen] = useState<GameScreen>('menu');
   const [boardSize, setBoardSize] = useState(5);
+  const [difficulty, setDifficulty] = useState<Difficulty>('easy');
   const [grid, setGrid] = useState<CellContent[][]>([]);
+  const [coal, setCoal] = useState<Set<string>>(new Set());
+  const [collectedCoal, setCollectedCoal] = useState<Set<string>>(new Set());
   const [selectedPiece, setSelectedPiece] = useState<TrackType>('straight_v');
   const [trainPath, setTrainPath] = useState<[number, number][] | null>(null);
   const [trainIndex, setTrainIndex] = useState(0);
   const [trainProgress, setTrainProgress] = useState(0); // 0..1 interpolation
+  const [fuel, setFuel] = useState(INITIAL_FUEL_CELLS);
+  const [maxFuel] = useState(INITIAL_FUEL_CELLS);
   const [message, setMessage] = useState('');
   const animFrameRef = useRef<number>(0);
   const lastTimeRef = useRef<number>(0);
 
-  const startGame = useCallback((size: number) => {
+  const startGame = useCallback((size: number, diff: Difficulty) => {
+    const { grid: newGrid, coal: newCoal } = generateBoard(size, diff);
     setBoardSize(size);
-    setGrid(generateBoard(size));
+    setDifficulty(diff);
+    setGrid(newGrid);
+    setCoal(newCoal);
+    setCollectedCoal(new Set());
     setScreen('playing');
     setTrainPath(null);
     setTrainIndex(0);
+    setFuel(INITIAL_FUEL_CELLS);
     setMessage('');
     setSelectedPiece('straight_v');
   }, []);
@@ -504,7 +683,7 @@ const Index = () => {
     if (screen !== 'playing') return;
     setGrid(prev => {
       const cell = prev[r][c];
-      if (cell === 'obstacle' || cell === 'station_start' || cell === 'station_end') return prev;
+      if (cell === 'obstacle' || cell === 'station_start' || cell === 'station_end' || cell === 'tunnel_h' || cell === 'tunnel_v') return prev;
       const newGrid = prev.map(row => [...row]);
       newGrid[r][c] = cell === 'empty' ? selectedPiece : 'empty';
       return newGrid;
@@ -514,30 +693,47 @@ const Index = () => {
 
   const handleArranca = useCallback(() => {
     const path = findPath(grid, boardSize);
-    if (path) {
-      setTrainPath(path);
-      setTrainIndex(0);
-      setScreen('animating');
-      setMessage('');
-    } else {
+    if (!path) {
       setMessage('¡Las vías no conectan las estaciones! Intenta de nuevo. 🚧');
+      return;
     }
-  }, [grid, boardSize]);
+    // Validate that all tunnels are part of the path (medium/hard)
+    if (difficulty !== 'easy') {
+      const pathSet = new Set(path.map(([r, c]) => `${r},${c}`));
+      for (let r = 0; r < boardSize; r++) {
+        for (let c = 0; c < boardSize; c++) {
+          const cell = grid[r][c];
+          if ((cell === 'tunnel_h' || cell === 'tunnel_v') && !pathSet.has(`${r},${c}`)) {
+            setMessage('¡El tren debe pasar por todos los túneles! 🚇');
+            return;
+          }
+        }
+      }
+    }
+    setTrainPath(path);
+    setTrainIndex(0);
+    setCollectedCoal(new Set());
+    setFuel(INITIAL_FUEL_CELLS);
+    setScreen('animating');
+    setMessage('');
+  }, [grid, boardSize, difficulty]);
 
   const handleClear = useCallback(() => {
     setGrid(prev => prev.map(row => row.map(cell => {
-      if (cell === 'obstacle' || cell === 'station_start' || cell === 'station_end' || cell === 'empty') return cell;
+      if (cell === 'obstacle' || cell === 'station_start' || cell === 'station_end' || cell === 'empty' || cell === 'tunnel_h' || cell === 'tunnel_v') return cell;
       return 'empty';
     })));
     setTrainPath(null);
     setTrainIndex(0);
+    setCollectedCoal(new Set());
+    setFuel(INITIAL_FUEL_CELLS);
     setScreen('playing');
     setMessage('');
   }, []);
 
   const handleNewBoard = useCallback(() => {
-    startGame(boardSize);
-  }, [boardSize, startGame]);
+    startGame(boardSize, difficulty);
+  }, [boardSize, difficulty, startGame]);
 
   // Train animation with requestAnimationFrame for smooth movement
   useEffect(() => {
@@ -546,6 +742,21 @@ const Index = () => {
     lastTimeRef.current = 0;
     let currentIndex = 0;
     let currentProgress = 0;
+    let currentFuel = INITIAL_FUEL_CELLS;
+    const collected = new Set<string>();
+    const isHard = difficulty === 'hard';
+
+    // Helper: when arriving at a new cell, decrement fuel & check coal
+    const onArriveAtCell = (idx: number): boolean => {
+      const [r, c] = trainPath[idx];
+      const key = `${r},${c}`;
+      if (coal.has(key) && !collected.has(key)) {
+        collected.add(key);
+        currentFuel = Math.min(maxFuel, currentFuel + FUEL_PER_COAL);
+        setCollectedCoal(new Set(collected));
+      }
+      return true;
+    };
 
     const tick = (time: number) => {
       if (!lastTimeRef.current) lastTimeRef.current = time;
@@ -556,6 +767,19 @@ const Index = () => {
       while (currentProgress >= 1 && currentIndex < trainPath.length - 1) {
         currentProgress -= 1;
         currentIndex++;
+        if (isHard) {
+          currentFuel -= 1;
+          setFuel(Math.max(0, currentFuel));
+          onArriveAtCell(currentIndex);
+          if (currentFuel <= 0 && currentIndex < trainPath.length - 1) {
+            // Out of fuel before reaching the destination
+            setTrainIndex(currentIndex);
+            setTrainProgress(0);
+            setScreen('fail');
+            setMessage('¡Te has quedado sin combustible! ⛽');
+            return;
+          }
+        }
       }
 
       if (currentIndex >= trainPath.length - 1 && currentProgress >= 1) {
@@ -572,12 +796,12 @@ const Index = () => {
 
     animFrameRef.current = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(animFrameRef.current);
-  }, [screen, trainPath]);
+  }, [screen, trainPath, difficulty, coal, maxFuel]);
 
   // ── MENU ──
   if (screen === 'menu') {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center gap-8 p-4 bg-background">
+      <div className="min-h-screen flex flex-col items-center justify-center gap-6 p-4 bg-background">
         <div className="text-center animate-bounce-in">
           <div className="text-6xl mb-4">🚂</div>
           <h1 className="text-4xl md:text-6xl font-bold text-primary font-game">
@@ -589,14 +813,31 @@ const Index = () => {
         </div>
 
         <div className="w-full max-w-md">
-          <p className="text-center text-foreground font-game font-semibold text-lg mb-4">
-            Elige el tamaño del tablero:
+          <p className="text-center text-foreground font-game font-semibold text-base mb-3">
+            Dificultad:
+          </p>
+          <div className="grid grid-cols-3 gap-2 mb-5">
+            {DIFFICULTIES.map(d => (
+              <Button
+                key={d.id}
+                onClick={() => setDifficulty(d.id)}
+                variant={difficulty === d.id ? 'default' : 'outline'}
+                className="font-game font-bold h-auto py-2 flex flex-col gap-0.5"
+              >
+                <span className="text-base">{d.emoji} {d.label}</span>
+                <span className="text-[10px] font-normal opacity-80">{d.desc}</span>
+              </Button>
+            ))}
+          </div>
+
+          <p className="text-center text-foreground font-game font-semibold text-base mb-3">
+            Tamaño del tablero:
           </p>
           <div className="grid grid-cols-4 gap-3">
             {BOARD_SIZES.map(size => (
               <Button
                 key={size}
-                onClick={() => startGame(size)}
+                onClick={() => startGame(size, difficulty)}
                 variant="outline"
                 className="text-lg font-game font-bold h-14 hover:bg-primary hover:text-primary-foreground transition-colors"
               >
@@ -614,6 +855,9 @@ const Index = () => {
     ? getTrainPixelPos(trainPath, trainIndex, trainProgress, boardSize, grid)
     : null;
   const trainVisual = trainPixelPos ? getTrainVisual(trainPixelPos.angle) : null;
+  const fuelPct = Math.max(0, Math.min(100, (fuel / maxFuel) * 100));
+  const fuelColor = fuelPct > 50 ? 'bg-green-500' : fuelPct > 25 ? 'bg-yellow-500' : 'bg-red-500';
+  const diffInfo = DIFFICULTIES.find(d => d.id === difficulty)!;
 
   return (
     <div className="min-h-screen flex flex-col items-center bg-background p-2 md:p-4 gap-2">
@@ -622,13 +866,29 @@ const Index = () => {
         <Button variant="ghost" onClick={() => setScreen('menu')} className="font-game text-sm">
           ← Menú
         </Button>
-        <h2 className="font-game font-bold text-lg text-primary flex-1 text-center">
-          🚂 Tablero {boardSize}×{boardSize}
+        <h2 className="font-game font-bold text-base md:text-lg text-primary flex-1 text-center">
+          {diffInfo.emoji} {boardSize}×{boardSize}
         </h2>
         <Button variant="ghost" onClick={handleNewBoard} className="font-game text-sm">
           🔄 Nuevo
         </Button>
       </div>
+
+      {/* Fuel bar (hard only) */}
+      {difficulty === 'hard' && (
+        <div className="w-full max-w-md flex items-center gap-2 px-2">
+          <span className="text-xl">⛽</span>
+          <div className="flex-1 h-4 bg-muted rounded-full overflow-hidden border border-border">
+            <div
+              className={`h-full ${fuelColor} transition-all duration-200`}
+              style={{ width: `${fuelPct}%` }}
+            />
+          </div>
+          <span className="font-game font-bold text-sm text-foreground w-10 text-right">
+            {fuel}/{maxFuel}
+          </span>
+        </div>
+      )}
 
       {/* Piece Palette */}
       <div className="flex gap-1 md:gap-2 flex-wrap justify-center">
@@ -670,19 +930,24 @@ const Index = () => {
           }}
         >
           {grid.map((row, r) =>
-            row.map((cell, c) => (
-              <CellView
-                key={`${r}-${c}`}
-                content={cell}
-                onClick={() => handleCellClick(r, c)}
-                isOnPath={trainPath?.some(([pr, pc]) => pr === r && pc === c) ?? false}
-                disabled={screen !== 'playing'}
-              />
-            ))
+            row.map((cell, c) => {
+              const key = `${r},${c}`;
+              const showCoal = coal.has(key) && !collectedCoal.has(key);
+              return (
+                <CellView
+                  key={`${r}-${c}`}
+                  content={cell}
+                  onClick={() => handleCellClick(r, c)}
+                  isOnPath={trainPath?.some(([pr, pc]) => pr === r && pc === c) ?? false}
+                  disabled={screen !== 'playing'}
+                  hasCoal={showCoal}
+                />
+              );
+            })
           )}
 
           {/* Train overlay — positioned absolutely over the grid */}
-          {trainPixelPos && (screen === 'animating' || screen === 'success') && (
+          {trainPixelPos && (screen === 'animating' || screen === 'success' || screen === 'fail') && (
             <div
               className="absolute pointer-events-none z-20"
               style={{
@@ -724,6 +989,15 @@ const Index = () => {
         <div className="text-center animate-bounce-in">
           <p className="text-2xl md:text-3xl font-game font-bold text-primary">
             🎉 ¡El tren llegó a su destino! 🎉
+          </p>
+        </div>
+      )}
+
+      {/* Fail message */}
+      {screen === 'fail' && (
+        <div className="text-center animate-bounce-in">
+          <p className="text-xl md:text-2xl font-game font-bold text-destructive">
+            💥 ¡Misión fallida!
           </p>
         </div>
       )}
