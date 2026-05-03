@@ -79,7 +79,7 @@ function isReachable(grid: CellContent[][], size: number): boolean {
 }
 
 // Reachability that respects tunnel direction (must enter on one side and exit on the opposite)
-function isReachableWithTunnels(grid: CellContent[][], size: number): boolean {
+export function isReachableWithTunnels(grid: CellContent[][], size: number): boolean {
   const visited = new Set<string>();
   const queue: [number, number, Direction | null][] = []; // r,c, entry dir into the cell
 
@@ -176,7 +176,7 @@ function placeCoal(grid: CellContent[][], size: number, count: number): Set<stri
   return coal;
 }
 
-function generateBoard(size: number, difficulty: Difficulty): { grid: CellContent[][]; coal: Set<string> } {
+export function generateBoard(size: number, difficulty: Difficulty): { grid: CellContent[][]; coal: Set<string> } {
   const grid: CellContent[][] = Array.from({ length: size }, () => Array(size).fill('empty') as CellContent[]);
   grid[0][0] = 'station_start';
   grid[size - 1][size - 1] = 'station_end';
@@ -671,8 +671,8 @@ const DIFFICULTIES: { id: Difficulty; label: string; emoji: string; desc: string
   { id: 'hard', label: 'Difícil', emoji: '🔴', desc: 'Túneles + combustible' },
 ];
 
-const FUEL_PER_COAL = 6; // cells of fuel each coal pickup grants
-const INITIAL_FUEL_CELLS = 8; // initial fuel in number of cells
+export const FUEL_PER_COAL = 6; // cells of fuel each coal pickup grants
+export const INITIAL_FUEL_CELLS = 8; // initial fuel in number of cells
 
 const Index = () => {
   const [screen, setScreen] = useState<GameScreen>('menu');
