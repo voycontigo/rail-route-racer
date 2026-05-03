@@ -1,0 +1,190 @@
+import { describe, it, expect } from 'vitest';
+import {
+  generateBoard,
+  isReachableWithTunnels,
+  INITIAL_FUEL_CELLS,
+  FUEL_PER_COAL,
+} from '@/pages/Index';
+
+type Difficulty = 'easy' | 'medium' | 'hard';
+type Direction = 'top' | 'right' | 'bottom' | 'left';
+const OPPOSITE: Record<Direction, Direction> = {
+  top: 'bottom', right: 'left', bottom: 'top', left: 'right',
+};
+const DELTAS: Record<Direction, [number, number]> = {
+  top: [-1, 0], right: [0, 1], bottom: [1, 0], left: [0, -1],
+};
+
+function isTraversable(cell: string): boolean {
+  // Stations at start/end are traversable; obstacles are not
+  return cell !== 'obstacle';
+}
+
+// Validate no tunnel has its entry/exit blocked by another tunnel or obstacle/border.
+function validateTunnels(grid: string[][], size: number): { ok: boolean; reason?: string } {
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) {
+      const cell = grid[r][c];
+      if (cell !== 'tunnel_h' && cell !== 'tunnel_v') continue;
+      const sides: [number, number][] = cell === 'tunnel_h'
+        ? [[r, c - 1], [r, c + 1]]
+        : [[r - 1, c], [r + 1, c]];
+      for (const [nr, nc] of sides) {
+        if (nr < 0 || nr >= size || nc < 0 || nc >= size) {
+          return { ok: false, reason: `tunnel at ${r},${c} (${cell}) touches the border` };
+        }
+        const nb = grid[nr][nc];
+        if (nb === 'obstacle') {
+          return { ok: false, reason: `tunnel at ${r},${c} blocked by obstacle at ${nr},${nc}` };
+        }
+        // Another tunnel sitting on this tunnel's axis blocks it
+        if (cell === 'tunnel_h' && nb === 'tunnel_h' && nr === r) {
+          return { ok: false, reason: `tunnel at ${r},${c} blocked by collinear tunnel at ${nr},${nc}` };
+        }
+        if (cell === 'tunnel_v' && nb === 'tunnel_v' && nc === c) {
+          return { ok: false, reason: `tunnel at ${r},${c} blocked by collinear tunnel at ${nr},${nc}` };
+        }
+        // A perpendicular tunnel adjacent: that tunnel only allows passage along its own axis,
+        // so it would not let our tunnel exit through it.
+        if (cell === 'tunnel_h' && nb === 'tunnel_v') {
+          return { ok: false, reason: `tunnel_h at ${r},${c} exit blocked by tunnel_v at ${nr},${nc}` };
+        }
+        if (cell === 'tunnel_v' && nb === 'tunnel_h') {
+          return { ok: false, reason: `tunnel_v at ${r},${c} exit blocked by tunnel_h at ${nr},${nc}` };
+        }
+      }
+    }
+  }
+  return { ok: true };
+}
+
+// Find shortest path length (in cells traversed after start) from start to end,
+// respecting tunnel directionality. Returns null if no path.
+function shortestPathSteps(grid: string[][], size: number): number | null {
+  type State = [number, number, Direction | null, number]; // r,c,entry,steps
+  const visited = new Set<string>();
+  const queue: State[] = [[0, 0, null, 0]];
+  visited.add(`0,0,null`);
+  while (queue.length > 0) {
+    const [r, c, entry, steps] = queue.shift()!;
+    if (r === size - 1 && c === size - 1) return steps;
+    const cell = grid[r][c];
+    let exits: Direction[] = ['top', 'right', 'bottom', 'left'];
+    if (cell === 'tunnel_h') {
+      if (entry !== 'left' && entry !== 'right') continue;
+      exits = [OPPOSITE[entry]];
+    } else if (cell === 'tunnel_v') {
+      if (entry !== 'top' && entry !== 'bottom') continue;
+      exits = [OPPOSITE[entry]];
+    }
+    for (const dir of exits) {
+      const [dr, dc] = DELTAS[dir];
+      const nr = r + dr, nc = c + dc;
+      if (nr < 0 || nr >= size || nc < 0 || nc >= size) continue;
+      if (!isTraversable(grid[nr][nc])) continue;
+      const nextEntry = OPPOSITE[dir];
+      const key = `${nr},${nc},${nextEntry}`;
+      if (visited.has(key)) continue;
+      visited.add(key);
+      queue.push([nr, nc, nextEntry, steps + 1]);
+    }
+  }
+  return null;
+}
+
+// Check there exists a path the train can complete with available fuel,
+// considering coal pickups along the way.
+function hasFuelFeasiblePath(
+  grid: string[][],
+  size: number,
+  coal: Set<string>,
+): boolean {
+  const coalList = Array.from(coal);
+  const coalIdx = new Map<string, number>();
+  coalList.forEach((k, i) => coalIdx.set(k, i));
+  const maxFuel = INITIAL_FUEL_CELLS;
+
+  // State: r, c, entry, mask of collected coals -> best fuel seen
+  const best = new Map<string, number>();
+  type State = { r: number; c: number; entry: Direction | null; mask: number; fuel: number };
+  const stack: State[] = [{ r: 0, c: 0, entry: null, mask: 0, fuel: maxFuel }];
+
+  while (stack.length > 0) {
+    const s = stack.pop()!;
+    const k = `${s.r},${s.c},${s.entry},${s.mask}`;
+    const prev = best.get(k);
+    if (prev !== undefined && prev >= s.fuel) continue;
+    best.set(k, s.fuel);
+    if (s.r === size - 1 && s.c === size - 1) return true;
+    if (s.fuel <= 0) continue;
+    const cell = grid[s.r][s.c];
+    let exits: Direction[] = ['top', 'right', 'bottom', 'left'];
+    if (cell === 'tunnel_h') {
+      if (s.entry !== 'left' && s.entry !== 'right') continue;
+      exits = [OPPOSITE[s.entry]];
+    } else if (cell === 'tunnel_v') {
+      if (s.entry !== 'top' && s.entry !== 'bottom') continue;
+      exits = [OPPOSITE[s.entry]];
+    }
+    for (const dir of exits) {
+      const [dr, dc] = DELTAS[dir];
+      const nr = s.r + dr, nc = s.c + dc;
+      if (nr < 0 || nr >= size || nc < 0 || nc >= size) continue;
+      if (!isTraversable(grid[nr][nc])) continue;
+      let nfuel = s.fuel - 1;
+      let nmask = s.mask;
+      const ck = `${nr},${nc}`;
+      if (coalIdx.has(ck)) {
+        const bit = 1 << coalIdx.get(ck)!;
+        if ((nmask & bit) === 0) {
+          nmask |= bit;
+          nfuel = Math.min(maxFuel, nfuel + FUEL_PER_COAL);
+        }
+      }
+      stack.push({ r: nr, c: nc, entry: OPPOSITE[dir], mask: nmask, fuel: nfuel });
+    }
+  }
+  return false;
+}
+
+const SIZES = [3, 4, 5, 6, 7, 8];
+const DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard'];
+const ITERATIONS_PER_COMBO = 30;
+
+describe('Board generation invariants', () => {
+  for (const size of SIZES) {
+    for (const difficulty of DIFFICULTIES) {
+      it(`size=${size} difficulty=${difficulty}: ${ITERATIONS_PER_COMBO} boards are valid`, () => {
+        for (let i = 0; i < ITERATIONS_PER_COMBO; i++) {
+          const { grid, coal } = generateBoard(size, difficulty);
+
+          // Stations are in the right place
+          expect(grid[0][0]).toBe('station_start');
+          expect(grid[size - 1][size - 1]).toBe('station_end');
+
+          // Tunnels are never blocked
+          const t = validateTunnels(grid as unknown as string[][], size);
+          expect(t.ok, t.reason).toBe(true);
+
+          // A directional path always exists from start to end
+          expect(
+            isReachableWithTunnels(grid, size),
+            `no path on size=${size} diff=${difficulty} iter=${i}`,
+          ).toBe(true);
+
+          if (difficulty === 'hard') {
+            // The shortest path (no fuel constraint) gives lower bound on steps
+            const minSteps = shortestPathSteps(grid as unknown as string[][], size);
+            expect(minSteps).not.toBeNull();
+
+            // There must be a fuel-feasible path collecting coal as needed
+            expect(
+              hasFuelFeasiblePath(grid as unknown as string[][], size, coal),
+              `no fuel-feasible path size=${size} iter=${i} steps=${minSteps} coal=${coal.size}`,
+            ).toBe(true);
+          }
+        }
+      });
+    }
+  }
+});
