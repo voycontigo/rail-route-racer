@@ -15,8 +15,9 @@ const DELTAS: Record<Direction, [number, number]> = {
   top: [-1, 0], right: [0, 1], bottom: [1, 0], left: [0, -1],
 };
 
-function isPassable(cell: string): boolean {
-  return cell !== 'obstacle' && cell !== 'station_start' && cell !== 'station_end';
+function isTraversable(cell: string): boolean {
+  // Stations at start/end are traversable; obstacles are not
+  return cell !== 'obstacle';
 }
 
 // Validate no tunnel has its entry/exit blocked by another tunnel or obstacle/border.
