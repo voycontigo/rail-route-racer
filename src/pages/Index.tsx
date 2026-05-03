@@ -397,23 +397,22 @@ function TunnelSVG({ orientation }: { orientation: 'h' | 'v' }) {
     <svg viewBox="0 0 100 100" className="w-full h-full" style={{ display: 'block' }}>
       {orientation === 'h' ? (
         <>
-          {/* Track underneath going horizontal */}
+          {/* Rails underneath */}
           <line x1="0" y1="36" x2="100" y2="36" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
           <line x1="0" y1="64" x2="100" y2="64" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
-          {/* Mountain */}
-          <polygon points="0,90 18,30 35,55 50,15 65,55 82,30 100,90" fill="#5D4037" stroke="#3E2723" strokeWidth="2" />
-          <polygon points="20,55 50,22 80,55 70,55 50,35 30,55" fill="#8D6E63" opacity="0.7" />
-          {/* Tunnel openings on left and right */}
-          <path d="M 0,80 L 0,40 Q 0,20 20,20 L 20,80 Z" fill="#1A1A1A" stroke="#3E2723" strokeWidth="2" />
-          <path d="M 100,80 L 100,40 Q 100,20 80,20 L 80,80 Z" fill="#1A1A1A" stroke="#3E2723" strokeWidth="2" />
+          {/* Brown tunnel body */}
+          <rect x="20" y="15" width="60" height="70" fill="#5D4037" stroke="#3E2723" strokeWidth="2" />
+          {/* Black semicircle openings (entry left, exit right) */}
+          <path d="M 0,85 L 0,50 A 35,35 0 0 1 35,15 L 35,85 Z" fill="#0A0A0A" stroke="#3E2723" strokeWidth="2" />
+          <path d="M 100,85 L 100,50 A 35,35 0 0 0 65,15 L 65,85 Z" fill="#0A0A0A" stroke="#3E2723" strokeWidth="2" />
         </>
       ) : (
         <>
           <line x1="36" y1="0" x2="36" y2="100" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
           <line x1="64" y1="0" x2="64" y2="100" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
-          <polygon points="10,0 70,18 45,35 85,50 45,65 70,82 10,100 90,100 90,0" fill="#5D4037" stroke="#3E2723" strokeWidth="2" />
-          <path d="M 80,0 L 40,0 Q 20,0 20,20 L 80,20 Z" fill="#1A1A1A" stroke="#3E2723" strokeWidth="2" />
-          <path d="M 80,100 L 40,100 Q 20,100 20,80 L 80,80 Z" fill="#1A1A1A" stroke="#3E2723" strokeWidth="2" />
+          <rect x="15" y="20" width="70" height="60" fill="#5D4037" stroke="#3E2723" strokeWidth="2" />
+          <path d="M 85,0 L 50,0 A 35,35 0 0 0 15,35 L 85,35 Z" fill="#0A0A0A" stroke="#3E2723" strokeWidth="2" />
+          <path d="M 85,100 L 50,100 A 35,35 0 0 1 15,65 L 85,65 Z" fill="#0A0A0A" stroke="#3E2723" strokeWidth="2" />
         </>
       )}
     </svg>
