@@ -81,7 +81,7 @@ function shortestPathSteps(grid: string[][], size: number): number | null {
       const [dr, dc] = DELTAS[dir];
       const nr = r + dr, nc = c + dc;
       if (nr < 0 || nr >= size || nc < 0 || nc >= size) continue;
-      if (!isPassable(grid[nr][nc])) continue;
+      if (!isTraversable(grid[nr][nc])) continue;
       const nextEntry = OPPOSITE[dir];
       const key = `${nr},${nc},${nextEntry}`;
       if (visited.has(key)) continue;
@@ -130,7 +130,7 @@ function hasFuelFeasiblePath(
       const [dr, dc] = DELTAS[dir];
       const nr = s.r + dr, nc = s.c + dc;
       if (nr < 0 || nr >= size || nc < 0 || nc >= size) continue;
-      if (!isPassable(grid[nr][nc])) continue;
+      if (!isTraversable(grid[nr][nc])) continue;
       let nfuel = s.fuel - 1;
       let nmask = s.mask;
       const ck = `${nr},${nc}`;
