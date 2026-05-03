@@ -408,9 +408,9 @@ function TunnelSVG({ orientation }: { orientation: 'h' | 'v' }) {
     [10, 50, 1.4], [90, 50, 1.6], [18, 90, 1.6], [82, 10, 1.4],
   ] as const;
 
-  if (orientation === 'h') {
-    return (
-      <svg viewBox="0 0 100 100" className="w-full h-full" style={{ display: 'block' }}>
+  return (
+    <svg viewBox="0 0 100 100" className="w-full h-full" style={{ display: 'block' }}>
+      <g transform={orientation === 'v' ? 'rotate(90 50 50)' : undefined}>
         {/* Earth background */}
         <rect x="0" y="0" width="100" height="100" fill={EARTH} />
         {specks.map(([x, y, r], i) => (
@@ -423,85 +423,16 @@ function TunnelSVG({ orientation }: { orientation: 'h' | 'v' }) {
         {[12, 28, 44, 60, 76, 92].map((x) => (
           <rect key={x} x={x - 3} y="38" width="6" height="24" fill="#5C3A1E" />
         ))}
-        {/* Left mouth (black semicircle, flat side on left edge) */}
+        {/* Left mouth */}
         <path d={`M 0,${50 - R} A ${R},${R} 0 0 1 0,${50 + R} Z`} fill={HOLE} />
         {/* Right mouth */}
         <path d={`M 100,${50 - R} A ${R},${R} 0 0 0 100,${50 + R} Z`} fill={HOLE} />
-        {/* Stone block borders around the mouths */}
-        <path
-          d={`M 0,${50 - R} A ${R},${R} 0 0 1 0,${50 + R}`}
-          fill="none"
-          stroke={STONE}
-          strokeWidth="6"
-          strokeLinecap="butt"
-        />
-        <path
-          d={`M 0,${50 - R} A ${R},${R} 0 0 1 0,${50 + R}`}
-          fill="none"
-          stroke={STONE_DARK}
-          strokeWidth="1.5"
-          strokeDasharray="4 2"
-        />
-        <path
-          d={`M 100,${50 - R} A ${R},${R} 0 0 0 100,${50 + R}`}
-          fill="none"
-          stroke={STONE}
-          strokeWidth="6"
-        />
-        <path
-          d={`M 100,${50 - R} A ${R},${R} 0 0 0 100,${50 + R}`}
-          fill="none"
-          stroke={STONE_DARK}
-          strokeWidth="1.5"
-          strokeDasharray="4 2"
-        />
-      </svg>
-    );
-  }
-
-  return (
-    <svg viewBox="0 0 100 100" className="w-full h-full" style={{ display: 'block' }}>
-      <rect x="0" y="0" width="100" height="100" fill={EARTH} />
-      {specks.map(([x, y, r], i) => (
-        <circle key={i} cx={x} cy={y} r={r} fill={EARTH_DARK} opacity="0.55" />
-      ))}
-      {/* Rails running through (vertical) */}
-      <line x1="42" y1="0" x2="42" y2="100" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
-      <line x1="58" y1="0" x2="58" y2="100" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
-      {[12, 28, 44, 60, 76, 92].map((y) => (
-        <rect key={y} x="38" y={y - 3} width="24" height="6" fill="#5C3A1E" />
-      ))}
-      {/* Top mouth */}
-      <path d={`M ${50 - R},0 A ${R},${R} 0 0 1 ${50 + R},0 Z`} fill={HOLE} />
-      {/* Bottom mouth */}
-      <path d={`M ${50 - R},100 A ${R},${R} 0 0 0 ${50 + R},100 Z`} fill={HOLE} />
-      {/* Stone borders */}
-      <path
-        d={`M ${50 - R},0 A ${R},${R} 0 0 1 ${50 + R},0`}
-        fill="none"
-        stroke={STONE}
-        strokeWidth="6"
-      />
-      <path
-        d={`M ${50 - R},0 A ${R},${R} 0 0 1 ${50 + R},0`}
-        fill="none"
-        stroke={STONE_DARK}
-        strokeWidth="1.5"
-        strokeDasharray="4 2"
-      />
-      <path
-        d={`M ${50 - R},100 A ${R},${R} 0 0 0 ${50 + R},100`}
-        fill="none"
-        stroke={STONE}
-        strokeWidth="6"
-      />
-      <path
-        d={`M ${50 - R},100 A ${R},${R} 0 0 0 ${50 + R},100`}
-        fill="none"
-        stroke={STONE_DARK}
-        strokeWidth="1.5"
-        strokeDasharray="4 2"
-      />
+        {/* Stone block borders */}
+        <path d={`M 0,${50 - R} A ${R},${R} 0 0 1 0,${50 + R}`} fill="none" stroke={STONE} strokeWidth="6" />
+        <path d={`M 0,${50 - R} A ${R},${R} 0 0 1 0,${50 + R}`} fill="none" stroke={STONE_DARK} strokeWidth="1.5" strokeDasharray="4 2" />
+        <path d={`M 100,${50 - R} A ${R},${R} 0 0 0 100,${50 + R}`} fill="none" stroke={STONE} strokeWidth="6" />
+        <path d={`M 100,${50 - R} A ${R},${R} 0 0 0 100,${50 + R}`} fill="none" stroke={STONE_DARK} strokeWidth="1.5" strokeDasharray="4 2" />
+      </g>
     </svg>
   );
 }
