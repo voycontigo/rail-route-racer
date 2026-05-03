@@ -159,16 +159,17 @@ function placeTunnels(grid: CellContent[][], size: number, count: number): void 
   }
 }
 
-function placeCoal(grid: CellContent[][], size: number, count: number): Set<string> {
+function placeCoal(grid: CellContent[][], size: number, count: number, exclude: Set<string> = new Set()): Set<string> {
   const coal = new Set<string>();
   let placed = 0;
   let attempts = 0;
-  while (placed < count && attempts < 200) {
+  while (placed < count && attempts < 400) {
     attempts++;
     const r = Math.floor(Math.random() * size);
     const c = Math.floor(Math.random() * size);
-    if (grid[r][c] !== 'empty') continue;
     const key = `${r},${c}`;
+    if (grid[r][c] !== 'empty') continue;
+    if (exclude.has(key)) continue;
     if (coal.has(key)) continue;
     coal.add(key);
     placed++;
@@ -176,7 +177,56 @@ function placeCoal(grid: CellContent[][], size: number, count: number): Set<stri
   return coal;
 }
 
-export function generateBoard(size: number, difficulty: Difficulty): { grid: CellContent[][]; coal: Set<string> } {
+// Bitmask DFS that checks whether the train can reach the end with available fuel,
+// considering coal pickups (each grants FUEL_PER_COAL up to the maximum) and tunnel directionality.
+function hasFuelFeasiblePath(grid: CellContent[][], size: number, coal: Set<string>): boolean {
+  const coalList = Array.from(coal);
+  if (coalList.length > 24) return true; // bail-out guard, should not happen
+  const coalIdx = new Map<string, number>();
+  coalList.forEach((k, i) => coalIdx.set(k, i));
+  const maxFuel = INITIAL_FUEL_CELLS;
+  const best = new Map<string, number>();
+  type State = { r: number; c: number; entry: Direction | null; mask: number; fuel: number };
+  const stack: State[] = [{ r: 0, c: 0, entry: null, mask: 0, fuel: maxFuel }];
+  while (stack.length > 0) {
+    const s = stack.pop()!;
+    const k = `${s.r},${s.c},${s.entry},${s.mask}`;
+    const prev = best.get(k);
+    if (prev !== undefined && prev >= s.fuel) continue;
+    best.set(k, s.fuel);
+    if (s.r === size - 1 && s.c === size - 1) return true;
+    if (s.fuel <= 0) continue;
+    const cell = grid[s.r][s.c];
+    let exits: Direction[] = ['top', 'right', 'bottom', 'left'];
+    if (cell === 'tunnel_h') {
+      if (s.entry !== 'left' && s.entry !== 'right') continue;
+      exits = [OPPOSITE[s.entry]];
+    } else if (cell === 'tunnel_v') {
+      if (s.entry !== 'top' && s.entry !== 'bottom') continue;
+      exits = [OPPOSITE[s.entry]];
+    }
+    for (const dir of exits) {
+      const [dr, dc] = DELTAS[dir];
+      const nr = s.r + dr, nc = s.c + dc;
+      if (nr < 0 || nr >= size || nc < 0 || nc >= size) continue;
+      if (grid[nr][nc] === 'obstacle') continue;
+      let nfuel = s.fuel - 1;
+      let nmask = s.mask;
+      const ck = `${nr},${nc}`;
+      if (coalIdx.has(ck)) {
+        const bit = 1 << coalIdx.get(ck)!;
+        if ((nmask & bit) === 0) {
+          nmask |= bit;
+          nfuel = Math.min(maxFuel, nfuel + FUEL_PER_COAL);
+        }
+      }
+      stack.push({ r: nr, c: nc, entry: OPPOSITE[dir], mask: nmask, fuel: nfuel });
+    }
+  }
+  return false;
+}
+
+function generateBoardOnce(size: number, difficulty: Difficulty): { grid: CellContent[][]; coal: Set<string> } {
   const grid: CellContent[][] = Array.from({ length: size }, () => Array(size).fill('empty') as CellContent[]);
   grid[0][0] = 'station_start';
   grid[size - 1][size - 1] = 'station_end';
@@ -211,6 +261,26 @@ export function generateBoard(size: number, difficulty: Difficulty): { grid: Cel
   }
 
   return { grid, coal };
+}
+
+export function generateBoard(size: number, difficulty: Difficulty): { grid: CellContent[][]; coal: Set<string> } {
+  // For hard difficulty, ensure the produced board is fuel-feasible. Retry with
+  // additional coal placement if needed; as a last resort, regenerate the whole board.
+  for (let attempt = 0; attempt < 30; attempt++) {
+    const board = generateBoardOnce(size, difficulty);
+    if (difficulty !== 'hard') return board;
+    // Try to top up coal up to a reasonable cap if not feasible
+    let { grid, coal } = board;
+    for (let extra = 0; extra < 6; extra++) {
+      if (hasFuelFeasiblePath(grid, size, coal)) return { grid, coal };
+      const more = placeCoal(grid, size, 1, coal);
+      if (more.size === 0) break;
+      more.forEach((k) => coal.add(k));
+    }
+    if (hasFuelFeasiblePath(grid, size, coal)) return { grid, coal };
+  }
+  // Fallback: return last attempt anyway (should be extremely rare)
+  return generateBoardOnce(size, difficulty);
 }
 
 // ── Path Finding ───────────────────────────────────────
