@@ -140,6 +140,16 @@ function placeTunnels(grid: CellContent[][], size: number, count: number): void 
       if (nc2 === 'obstacle' || nc2 === 'tunnel_h' || nc2 === 'tunnel_v') { ok = false; break; }
     }
     if (!ok) continue;
+    // Also ensure this new tunnel cell is not blocking an existing tunnel's entry/exit.
+    // For each neighbor that is a tunnel, the candidate cell must NOT lie on that tunnel's axis.
+    const neighbors: [number, number][] = [[r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]];
+    for (const [nr, nc] of neighbors) {
+      if (nr < 0 || nr >= size || nc < 0 || nc >= size) continue;
+      const nb = grid[nr][nc];
+      if (nb === 'tunnel_h' && nr === r) { ok = false; break; }
+      if (nb === 'tunnel_v' && nc === c) { ok = false; break; }
+    }
+    if (!ok) continue;
     grid[r][c] = orientation;
     if (!isReachableWithTunnels(grid, size)) {
       grid[r][c] = 'empty';
