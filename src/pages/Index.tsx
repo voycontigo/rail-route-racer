@@ -391,30 +391,117 @@ function StationSVG({ kind }: { kind: 'start' | 'end' }) {
   );
 }
 
-// Tunnel SVG: a mountain with a tunnel opening, forces direction
+// Tunnel SVG: brown earth filling the cell, two black semicircular openings on the
+// entry/exit edges, with a stone-block border framing the mouth and rails visible
+// running through the passage.
 function TunnelSVG({ orientation }: { orientation: 'h' | 'v' }) {
+  const EARTH = '#8B5A2B';
+  const EARTH_DARK = '#6B4423';
+  const STONE = '#C68A55';
+  const STONE_DARK = '#7A4A28';
+  const HOLE = '#0A0A0A';
+  const R = 26; // mouth radius
+
+  // Scattered dirt specks for texture
+  const specks = [
+    [12, 18, 2.2], [22, 70, 1.8], [80, 22, 2], [88, 80, 2.4],
+    [10, 50, 1.4], [90, 50, 1.6], [18, 90, 1.6], [82, 10, 1.4],
+  ] as const;
+
+  if (orientation === 'h') {
+    return (
+      <svg viewBox="0 0 100 100" className="w-full h-full" style={{ display: 'block' }}>
+        {/* Earth background */}
+        <rect x="0" y="0" width="100" height="100" fill={EARTH} />
+        {specks.map(([x, y, r], i) => (
+          <circle key={i} cx={x} cy={y} r={r} fill={EARTH_DARK} opacity="0.55" />
+        ))}
+        {/* Rails running through */}
+        <line x1="0" y1="42" x2="100" y2="42" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
+        <line x1="0" y1="58" x2="100" y2="58" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
+        {/* Wooden sleepers in the open passage */}
+        {[12, 28, 44, 60, 76, 92].map((x) => (
+          <rect key={x} x={x - 3} y="38" width="6" height="24" fill="#5C3A1E" />
+        ))}
+        {/* Left mouth (black semicircle, flat side on left edge) */}
+        <path d={`M 0,${50 - R} A ${R},${R} 0 0 1 0,${50 + R} Z`} fill={HOLE} />
+        {/* Right mouth */}
+        <path d={`M 100,${50 - R} A ${R},${R} 0 0 0 100,${50 + R} Z`} fill={HOLE} />
+        {/* Stone block borders around the mouths */}
+        <path
+          d={`M 0,${50 - R} A ${R},${R} 0 0 1 0,${50 + R}`}
+          fill="none"
+          stroke={STONE}
+          strokeWidth="6"
+          strokeLinecap="butt"
+        />
+        <path
+          d={`M 0,${50 - R} A ${R},${R} 0 0 1 0,${50 + R}`}
+          fill="none"
+          stroke={STONE_DARK}
+          strokeWidth="1.5"
+          strokeDasharray="4 2"
+        />
+        <path
+          d={`M 100,${50 - R} A ${R},${R} 0 0 0 100,${50 + R}`}
+          fill="none"
+          stroke={STONE}
+          strokeWidth="6"
+        />
+        <path
+          d={`M 100,${50 - R} A ${R},${R} 0 0 0 100,${50 + R}`}
+          fill="none"
+          stroke={STONE_DARK}
+          strokeWidth="1.5"
+          strokeDasharray="4 2"
+        />
+      </svg>
+    );
+  }
+
   return (
     <svg viewBox="0 0 100 100" className="w-full h-full" style={{ display: 'block' }}>
-      {orientation === 'h' ? (
-        <>
-          {/* Rails underneath */}
-          <line x1="0" y1="36" x2="100" y2="36" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
-          <line x1="0" y1="64" x2="100" y2="64" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
-          {/* Brown tunnel body */}
-          <rect x="20" y="15" width="60" height="70" fill="#5D4037" stroke="#3E2723" strokeWidth="2" />
-          {/* Black semicircle openings (entry left, exit right) */}
-          <path d="M 0,85 L 0,50 A 35,35 0 0 1 35,15 L 35,85 Z" fill="#0A0A0A" stroke="#3E2723" strokeWidth="2" />
-          <path d="M 100,85 L 100,50 A 35,35 0 0 0 65,15 L 65,85 Z" fill="#0A0A0A" stroke="#3E2723" strokeWidth="2" />
-        </>
-      ) : (
-        <>
-          <line x1="36" y1="0" x2="36" y2="100" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
-          <line x1="64" y1="0" x2="64" y2="100" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
-          <rect x="15" y="20" width="70" height="60" fill="#5D4037" stroke="#3E2723" strokeWidth="2" />
-          <path d="M 85,0 L 50,0 A 35,35 0 0 0 15,35 L 85,35 Z" fill="#0A0A0A" stroke="#3E2723" strokeWidth="2" />
-          <path d="M 85,100 L 50,100 A 35,35 0 0 1 15,65 L 85,65 Z" fill="#0A0A0A" stroke="#3E2723" strokeWidth="2" />
-        </>
-      )}
+      <rect x="0" y="0" width="100" height="100" fill={EARTH} />
+      {specks.map(([x, y, r], i) => (
+        <circle key={i} cx={x} cy={y} r={r} fill={EARTH_DARK} opacity="0.55" />
+      ))}
+      {/* Rails running through (vertical) */}
+      <line x1="42" y1="0" x2="42" y2="100" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
+      <line x1="58" y1="0" x2="58" y2="100" stroke={RAIL_COLOR} strokeWidth={RAIL_W} />
+      {[12, 28, 44, 60, 76, 92].map((y) => (
+        <rect key={y} x="38" y={y - 3} width="24" height="6" fill="#5C3A1E" />
+      ))}
+      {/* Top mouth */}
+      <path d={`M ${50 - R},0 A ${R},${R} 0 0 1 ${50 + R},0 Z`} fill={HOLE} />
+      {/* Bottom mouth */}
+      <path d={`M ${50 - R},100 A ${R},${R} 0 0 0 ${50 + R},100 Z`} fill={HOLE} />
+      {/* Stone borders */}
+      <path
+        d={`M ${50 - R},0 A ${R},${R} 0 0 1 ${50 + R},0`}
+        fill="none"
+        stroke={STONE}
+        strokeWidth="6"
+      />
+      <path
+        d={`M ${50 - R},0 A ${R},${R} 0 0 1 ${50 + R},0`}
+        fill="none"
+        stroke={STONE_DARK}
+        strokeWidth="1.5"
+        strokeDasharray="4 2"
+      />
+      <path
+        d={`M ${50 - R},100 A ${R},${R} 0 0 0 ${50 + R},100`}
+        fill="none"
+        stroke={STONE}
+        strokeWidth="6"
+      />
+      <path
+        d={`M ${50 - R},100 A ${R},${R} 0 0 0 ${50 + R},100`}
+        fill="none"
+        stroke={STONE_DARK}
+        strokeWidth="1.5"
+        strokeDasharray="4 2"
+      />
     </svg>
   );
 }
