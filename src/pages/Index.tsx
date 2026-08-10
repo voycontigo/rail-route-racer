@@ -103,7 +103,7 @@ export function isReachableWithTunnels(grid: CellContent[][], size: number): boo
     const state = queue.shift();
     if (!state) break;
     const [r, c, entry, tunnelMask] = state;
-    if (r === size - 1 && c === size - 1) return tunnelMask === allTunnelsMask;
+    if (r === size - 1 && c === size - 1 && tunnelMask === allTunnelsMask) return true;
 
     const cell = grid[r][c];
     let allowedExits: Direction[] = ['top', 'right', 'bottom', 'left'];
