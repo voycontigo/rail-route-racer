@@ -78,24 +78,33 @@ function isReachable(grid: CellContent[][], size: number): boolean {
   return false;
 }
 
-// Reachability that respects tunnel direction (must enter on one side and exit on the opposite)
-export function isReachableWithTunnels(grid: CellContent[][], size: number): boolean {
-  const visited = new Set<string>();
-  const queue: [number, number, Direction | null][] = []; // r,c, entry dir into the cell
-
-  for (const [dr, dc, dir] of [[0, 1, 'left'], [1, 0, 'top']] as [number, number, Direction][]) {
-    const r = dr, c = dc;
-    if (r < size && c < size && isPassable(grid[r][c])) {
-      queue.push([r, c, dir]);
-      visited.add(`${r},${c},${dir}`);
+function getTunnelIndex(grid: CellContent[][], size: number): Map<string, number> {
+  const tunnels = new Map<string, number>();
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) {
+      if (grid[r][c] === 'tunnel_h' || grid[r][c] === 'tunnel_v') {
+        tunnels.set(`${r},${c}`, tunnels.size);
+      }
     }
   }
+  return tunnels;
+}
+
+// A valid puzzle route must respect each tunnel's axis, use every tunnel,
+// and never enter the same tunnel twice.
+export function isReachableWithTunnels(grid: CellContent[][], size: number): boolean {
+  const tunnelIndex = getTunnelIndex(grid, size);
+  const allTunnelsMask = (1 << tunnelIndex.size) - 1;
+  type State = [number, number, Direction | null, number];
+  const visited = new Set<string>(['0,0,null,0']);
+  const queue: State[] = [[0, 0, null, 0]];
 
   while (queue.length > 0) {
-    const [r, c, entry] = queue.shift()!;
-    if ((r === size - 1 && c === size - 2) || (r === size - 2 && c === size - 1)) {
-      return true;
-    }
+    const state = queue.shift();
+    if (!state) break;
+    const [r, c, entry, tunnelMask] = state;
+    if (r === size - 1 && c === size - 1 && tunnelMask === allTunnelsMask) return true;
+
     const cell = grid[r][c];
     let allowedExits: Direction[] = ['top', 'right', 'bottom', 'left'];
     if (cell === 'tunnel_h') {
@@ -109,54 +118,79 @@ export function isReachableWithTunnels(grid: CellContent[][], size: number): boo
       const [dr, dc] = DELTAS[dir];
       const nr = r + dr, nc = c + dc;
       if (nr < 0 || nr >= size || nc < 0 || nc >= size) continue;
-      if (!isPassable(grid[nr][nc])) continue;
+      if (grid[nr][nc] === 'obstacle') continue;
+
       const nextEntry = OPPOSITE[dir];
-      const key = `${nr},${nc},${nextEntry}`;
+      const nextCell = grid[nr][nc];
+      if (nextCell === 'tunnel_h' && nextEntry !== 'left' && nextEntry !== 'right') continue;
+      if (nextCell === 'tunnel_v' && nextEntry !== 'top' && nextEntry !== 'bottom') continue;
+
+      let nextMask = tunnelMask;
+      const tunnelBitIndex = tunnelIndex.get(`${nr},${nc}`);
+      if (tunnelBitIndex !== undefined) {
+        const bit = 1 << tunnelBitIndex;
+        if ((tunnelMask & bit) !== 0) continue;
+        nextMask |= bit;
+      }
+
+      const key = `${nr},${nc},${nextEntry},${nextMask}`;
       if (visited.has(key)) continue;
       visited.add(key);
-      queue.push([nr, nc, nextEntry]);
+      queue.push([nr, nc, nextEntry, nextMask]);
     }
   }
   return false;
 }
 
-function placeTunnels(grid: CellContent[][], size: number, count: number): void {
-  let placed = 0;
-  let attempts = 0;
-  while (placed < count && attempts < 300) {
-    attempts++;
-    const r = Math.floor(Math.random() * size);
-    const c = Math.floor(Math.random() * size);
-    if (grid[r][c] !== 'empty') continue;
-    const orientation: TunnelType = Math.random() < 0.5 ? 'tunnel_h' : 'tunnel_v';
-    // Check entry/exit cells exist and are not obstacle/station/tunnel
-    const sides: [number, number][] = orientation === 'tunnel_h'
-      ? [[r, c - 1], [r, c + 1]]
-      : [[r - 1, c], [r + 1, c]];
-    let ok = true;
-    for (const [nr, nc] of sides) {
-      if (nr < 0 || nr >= size || nc < 0 || nc >= size) { ok = false; break; }
-      const nc2 = grid[nr][nc];
-      if (nc2 === 'obstacle' || nc2 === 'tunnel_h' || nc2 === 'tunnel_v') { ok = false; break; }
-    }
-    if (!ok) continue;
-    // Also ensure this new tunnel cell is not blocking an existing tunnel's entry/exit.
-    // For each neighbor that is a tunnel, the candidate cell must NOT lie on that tunnel's axis.
-    const neighbors: [number, number][] = [[r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]];
-    for (const [nr, nc] of neighbors) {
-      if (nr < 0 || nr >= size || nc < 0 || nc >= size) continue;
-      const nb = grid[nr][nc];
-      if (nb === 'tunnel_h' && nr === r) { ok = false; break; }
-      if (nb === 'tunnel_v' && nc === c) { ok = false; break; }
-    }
-    if (!ok) continue;
-    grid[r][c] = orientation;
-    if (!isReachableWithTunnels(grid, size)) {
-      grid[r][c] = 'empty';
+function shuffled<T>(items: T[]): T[] {
+  const result = [...items];
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
+
+function buildGuaranteedRoute(size: number, tunnelCount: number): {
+  path: [number, number][];
+  tunnels: { r: number; c: number; type: TunnelType }[];
+} {
+  const makePath = (horizontalFirst: boolean): [number, number][] => {
+    const path: [number, number][] = [[0, 0]];
+    if (horizontalFirst) {
+      for (let c = 1; c < size; c++) path.push([0, c]);
+      for (let r = 1; r < size; r++) path.push([r, size - 1]);
     } else {
-      placed++;
+      for (let r = 1; r < size; r++) path.push([r, 0]);
+      for (let c = 1; c < size; c++) path.push([size - 1, c]);
+    }
+    return path;
+  };
+
+  const path = makePath(Math.random() < 0.5);
+  const candidates: { index: number; r: number; c: number; type: TunnelType }[] = [];
+  for (let i = 1; i < path.length - 1; i++) {
+    const previous = path[i - 1];
+    const current = path[i];
+    const next = path[i + 1];
+    if (previous[0] === current[0] && current[0] === next[0]) {
+      candidates.push({ index: i, r: current[0], c: current[1], type: 'tunnel_h' });
+    } else if (previous[1] === current[1] && current[1] === next[1]) {
+      candidates.push({ index: i, r: current[0], c: current[1], type: 'tunnel_v' });
     }
   }
+
+  const selected: typeof candidates = [];
+  if (tunnelCount > 0) {
+    for (const candidate of shuffled(candidates)) {
+      if (selected.every(existing => Math.abs(existing.index - candidate.index) > 1)) {
+        selected.push(candidate);
+        if (selected.length === tunnelCount) break;
+      }
+    }
+  }
+
+  return { path, tunnels: selected.map(({ r, c, type }) => ({ r, c, type })) };
 }
 
 function placeCoal(grid: CellContent[][], size: number, count: number, exclude: Set<string> = new Set()): Set<string> {
@@ -185,16 +219,19 @@ function hasFuelFeasiblePath(grid: CellContent[][], size: number, coal: Set<stri
   const coalIdx = new Map<string, number>();
   coalList.forEach((k, i) => coalIdx.set(k, i));
   const maxFuel = INITIAL_FUEL_CELLS;
+  const tunnelIndex = getTunnelIndex(grid, size);
+  const allTunnelsMask = (1 << tunnelIndex.size) - 1;
   const best = new Map<string, number>();
-  type State = { r: number; c: number; entry: Direction | null; mask: number; fuel: number };
-  const stack: State[] = [{ r: 0, c: 0, entry: null, mask: 0, fuel: maxFuel }];
+  type State = { r: number; c: number; entry: Direction | null; coalMask: number; tunnelMask: number; fuel: number };
+  const stack: State[] = [{ r: 0, c: 0, entry: null, coalMask: 0, tunnelMask: 0, fuel: maxFuel }];
   while (stack.length > 0) {
-    const s = stack.pop()!;
-    const k = `${s.r},${s.c},${s.entry},${s.mask}`;
+    const s = stack.pop();
+    if (!s) break;
+    const k = `${s.r},${s.c},${s.entry},${s.coalMask},${s.tunnelMask}`;
     const prev = best.get(k);
     if (prev !== undefined && prev >= s.fuel) continue;
     best.set(k, s.fuel);
-    if (s.r === size - 1 && s.c === size - 1) return true;
+    if (s.r === size - 1 && s.c === size - 1 && s.tunnelMask === allTunnelsMask) return true;
     if (s.fuel <= 0) continue;
     const cell = grid[s.r][s.c];
     let exits: Direction[] = ['top', 'right', 'bottom', 'left'];
@@ -210,17 +247,32 @@ function hasFuelFeasiblePath(grid: CellContent[][], size: number, coal: Set<stri
       const nr = s.r + dr, nc = s.c + dc;
       if (nr < 0 || nr >= size || nc < 0 || nc >= size) continue;
       if (grid[nr][nc] === 'obstacle') continue;
+      const nextEntry = OPPOSITE[dir];
+      const nextCell = grid[nr][nc];
+      if (nextCell === 'tunnel_h' && nextEntry !== 'left' && nextEntry !== 'right') continue;
+      if (nextCell === 'tunnel_v' && nextEntry !== 'top' && nextEntry !== 'bottom') continue;
+
       let nfuel = s.fuel - 1;
-      let nmask = s.mask;
+      let nextCoalMask = s.coalMask;
+      let nextTunnelMask = s.tunnelMask;
+      const tunnelBitIndex = tunnelIndex.get(`${nr},${nc}`);
+      if (tunnelBitIndex !== undefined) {
+        const bit = 1 << tunnelBitIndex;
+        if ((s.tunnelMask & bit) !== 0) continue;
+        nextTunnelMask |= bit;
+      }
       const ck = `${nr},${nc}`;
       if (coalIdx.has(ck)) {
-        const bit = 1 << coalIdx.get(ck)!;
-        if ((nmask & bit) === 0) {
-          nmask |= bit;
-          nfuel = Math.min(maxFuel, nfuel + FUEL_PER_COAL);
+        const coalBitIndex = coalIdx.get(ck);
+        if (coalBitIndex !== undefined) {
+          const bit = 1 << coalBitIndex;
+          if ((nextCoalMask & bit) === 0) {
+            nextCoalMask |= bit;
+            nfuel = Math.min(maxFuel, nfuel + FUEL_PER_COAL);
+          }
         }
       }
-      stack.push({ r: nr, c: nc, entry: OPPOSITE[dir], mask: nmask, fuel: nfuel });
+      stack.push({ r: nr, c: nc, entry: nextEntry, coalMask: nextCoalMask, tunnelMask: nextTunnelMask, fuel: nfuel });
     }
   }
   return false;
@@ -231,6 +283,11 @@ function generateBoardOnce(size: number, difficulty: Difficulty): { grid: CellCo
   grid[0][0] = 'station_start';
   grid[size - 1][size - 1] = 'station_end';
 
+  const tunnelCount = difficulty === 'easy' ? 0 : size <= 4 ? 1 : size <= 6 ? 2 : 3;
+  const guaranteed = buildGuaranteedRoute(size, tunnelCount);
+  const protectedCells = new Set(guaranteed.path.map(([r, c]) => `${r},${c}`));
+  for (const tunnel of guaranteed.tunnels) grid[tunnel.r][tunnel.c] = tunnel.type;
+
   const maxObstacles = Math.max(1, Math.floor(size * size * 0.15));
   let placed = 0;
   let attempts = 0;
@@ -238,7 +295,7 @@ function generateBoardOnce(size: number, difficulty: Difficulty): { grid: CellCo
   while (placed < maxObstacles && attempts < 500) {
     const r = Math.floor(Math.random() * size);
     const c = Math.floor(Math.random() * size);
-    if (grid[r][c] === 'empty') {
+    if (grid[r][c] === 'empty' && !protectedCells.has(`${r},${c}`)) {
       grid[r][c] = 'obstacle';
       if (!isReachable(grid, size)) {
         grid[r][c] = 'empty';
@@ -249,15 +306,24 @@ function generateBoardOnce(size: number, difficulty: Difficulty): { grid: CellCo
     attempts++;
   }
 
-  if (difficulty === 'medium' || difficulty === 'hard') {
-    const tunnelCount = size <= 4 ? 1 : size <= 6 ? 2 : 3;
-    placeTunnels(grid, size, tunnelCount);
-  }
-
   let coal = new Set<string>();
   if (difficulty === 'hard') {
     const coalCount = Math.max(2, Math.floor(size * 0.7));
-    coal = placeCoal(grid, size, coalCount);
+    // Seed fuel stops on the guaranteed route before adding random coal.
+    // A stop every five moves keeps this known solution within the fuel limit.
+    for (let target = 5; target < guaranteed.path.length - 1; target += 5) {
+      let index = target;
+      while (index > 0) {
+        const [r, c] = guaranteed.path[index];
+        if (grid[r][c] === 'empty') {
+          coal.add(`${r},${c}`);
+          break;
+        }
+        index--;
+      }
+    }
+    const randomCoal = placeCoal(grid, size, Math.max(0, coalCount - coal.size), coal);
+    randomCoal.forEach(key => coal.add(key));
   }
 
   return { grid, coal };
@@ -279,8 +345,12 @@ export function generateBoard(size: number, difficulty: Difficulty): { grid: Cel
     }
     if (hasFuelFeasiblePath(grid, size, coal)) return { grid, coal };
   }
-  // Fallback: return last attempt anyway (should be extremely rare)
-  return generateBoardOnce(size, difficulty);
+  // The seeded solution is fuel-feasible by construction; retain an explicit
+  // guard instead of ever returning an unchecked board.
+  while (true) {
+    const board = generateBoardOnce(size, difficulty);
+    if (hasFuelFeasiblePath(board.grid, size, board.coal)) return board;
+  }
 }
 
 // ── Path Finding ───────────────────────────────────────
