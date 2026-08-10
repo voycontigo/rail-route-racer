@@ -307,7 +307,21 @@ function generateBoardOnce(size: number, difficulty: Difficulty): { grid: CellCo
   let coal = new Set<string>();
   if (difficulty === 'hard') {
     const coalCount = Math.max(2, Math.floor(size * 0.7));
-    coal = placeCoal(grid, size, coalCount);
+    // Seed fuel stops on the guaranteed route before adding random coal.
+    // A stop every five moves keeps this known solution within the fuel limit.
+    for (let target = 5; target < guaranteed.path.length - 1; target += 5) {
+      let index = target;
+      while (index > 0) {
+        const [r, c] = guaranteed.path[index];
+        if (grid[r][c] === 'empty') {
+          coal.add(`${r},${c}`);
+          break;
+        }
+        index--;
+      }
+    }
+    const randomCoal = placeCoal(grid, size, Math.max(0, coalCount - coal.size), coal);
+    randomCoal.forEach(key => coal.add(key));
   }
 
   return { grid, coal };
@@ -329,8 +343,12 @@ export function generateBoard(size: number, difficulty: Difficulty): { grid: Cel
     }
     if (hasFuelFeasiblePath(grid, size, coal)) return { grid, coal };
   }
-  // Fallback: return last attempt anyway (should be extremely rare)
-  return generateBoardOnce(size, difficulty);
+  // The seeded solution is fuel-feasible by construction; retain an explicit
+  // guard instead of ever returning an unchecked board.
+  while (true) {
+    const board = generateBoardOnce(size, difficulty);
+    if (hasFuelFeasiblePath(board.grid, size, board.coal)) return board;
+  }
 }
 
 // ── Path Finding ───────────────────────────────────────

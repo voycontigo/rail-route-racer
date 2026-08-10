@@ -61,13 +61,24 @@ function validateTunnels(grid: string[][], size: number): { ok: boolean; reason?
 // Find shortest path length (in cells traversed after start) from start to end,
 // respecting tunnel directionality. Returns null if no path.
 function shortestPathSteps(grid: string[][], size: number): number | null {
-  type State = [number, number, Direction | null, number]; // r,c,entry,steps
+  const tunnelIdx = new Map<string, number>();
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) {
+      if (grid[r][c] === 'tunnel_h' || grid[r][c] === 'tunnel_v') {
+        tunnelIdx.set(`${r},${c}`, tunnelIdx.size);
+      }
+    }
+  }
+  const allTunnelsMask = (1 << tunnelIdx.size) - 1;
+  type State = [number, number, Direction | null, number, number]; // r,c,entry,tunnelMask,steps
   const visited = new Set<string>();
-  const queue: State[] = [[0, 0, null, 0]];
-  visited.add(`0,0,null`);
+  const queue: State[] = [[0, 0, null, 0, 0]];
+  visited.add(`0,0,null,0`);
   while (queue.length > 0) {
-    const [r, c, entry, steps] = queue.shift()!;
-    if (r === size - 1 && c === size - 1) return steps;
+    const state = queue.shift();
+    if (!state) break;
+    const [r, c, entry, tunnelMask, steps] = state;
+    if (r === size - 1 && c === size - 1 && tunnelMask === allTunnelsMask) return steps;
     const cell = grid[r][c];
     let exits: Direction[] = ['top', 'right', 'bottom', 'left'];
     if (cell === 'tunnel_h') {
@@ -83,10 +94,20 @@ function shortestPathSteps(grid: string[][], size: number): number | null {
       if (nr < 0 || nr >= size || nc < 0 || nc >= size) continue;
       if (!isTraversable(grid[nr][nc])) continue;
       const nextEntry = OPPOSITE[dir];
-      const key = `${nr},${nc},${nextEntry}`;
+      const nextCell = grid[nr][nc];
+      if (nextCell === 'tunnel_h' && nextEntry !== 'left' && nextEntry !== 'right') continue;
+      if (nextCell === 'tunnel_v' && nextEntry !== 'top' && nextEntry !== 'bottom') continue;
+      let nextTunnelMask = tunnelMask;
+      const tunnelBitIndex = tunnelIdx.get(`${nr},${nc}`);
+      if (tunnelBitIndex !== undefined) {
+        const bit = 1 << tunnelBitIndex;
+        if ((tunnelMask & bit) !== 0) continue;
+        nextTunnelMask |= bit;
+      }
+      const key = `${nr},${nc},${nextEntry},${nextTunnelMask}`;
       if (visited.has(key)) continue;
       visited.add(key);
-      queue.push([nr, nc, nextEntry, steps + 1]);
+      queue.push([nr, nc, nextEntry, nextTunnelMask, steps + 1]);
     }
   }
   return null;
@@ -102,20 +123,30 @@ function hasFuelFeasiblePath(
   const coalList = Array.from(coal);
   const coalIdx = new Map<string, number>();
   coalList.forEach((k, i) => coalIdx.set(k, i));
+  const tunnelIdx = new Map<string, number>();
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) {
+      if (grid[r][c] === 'tunnel_h' || grid[r][c] === 'tunnel_v') {
+        tunnelIdx.set(`${r},${c}`, tunnelIdx.size);
+      }
+    }
+  }
+  const allTunnelsMask = (1 << tunnelIdx.size) - 1;
   const maxFuel = INITIAL_FUEL_CELLS;
 
   // State: r, c, entry, mask of collected coals -> best fuel seen
   const best = new Map<string, number>();
-  type State = { r: number; c: number; entry: Direction | null; mask: number; fuel: number };
-  const stack: State[] = [{ r: 0, c: 0, entry: null, mask: 0, fuel: maxFuel }];
+  type State = { r: number; c: number; entry: Direction | null; coalMask: number; tunnelMask: number; fuel: number };
+  const stack: State[] = [{ r: 0, c: 0, entry: null, coalMask: 0, tunnelMask: 0, fuel: maxFuel }];
 
   while (stack.length > 0) {
-    const s = stack.pop()!;
-    const k = `${s.r},${s.c},${s.entry},${s.mask}`;
+    const s = stack.pop();
+    if (!s) break;
+    const k = `${s.r},${s.c},${s.entry},${s.coalMask},${s.tunnelMask}`;
     const prev = best.get(k);
     if (prev !== undefined && prev >= s.fuel) continue;
     best.set(k, s.fuel);
-    if (s.r === size - 1 && s.c === size - 1) return true;
+    if (s.r === size - 1 && s.c === size - 1 && s.tunnelMask === allTunnelsMask) return true;
     if (s.fuel <= 0) continue;
     const cell = grid[s.r][s.c];
     let exits: Direction[] = ['top', 'right', 'bottom', 'left'];
@@ -132,22 +163,34 @@ function hasFuelFeasiblePath(
       if (nr < 0 || nr >= size || nc < 0 || nc >= size) continue;
       if (!isTraversable(grid[nr][nc])) continue;
       let nfuel = s.fuel - 1;
-      let nmask = s.mask;
+      let nextCoalMask = s.coalMask;
+      let nextTunnelMask = s.tunnelMask;
+      const nextEntry = OPPOSITE[dir];
+      const nextCell = grid[nr][nc];
+      if (nextCell === 'tunnel_h' && nextEntry !== 'left' && nextEntry !== 'right') continue;
+      if (nextCell === 'tunnel_v' && nextEntry !== 'top' && nextEntry !== 'bottom') continue;
+      const tunnelBitIndex = tunnelIdx.get(`${nr},${nc}`);
+      if (tunnelBitIndex !== undefined) {
+        const bit = 1 << tunnelBitIndex;
+        if ((s.tunnelMask & bit) !== 0) continue;
+        nextTunnelMask |= bit;
+      }
       const ck = `${nr},${nc}`;
-      if (coalIdx.has(ck)) {
-        const bit = 1 << coalIdx.get(ck)!;
-        if ((nmask & bit) === 0) {
-          nmask |= bit;
+      const coalBitIndex = coalIdx.get(ck);
+      if (coalBitIndex !== undefined) {
+        const bit = 1 << coalBitIndex;
+        if ((nextCoalMask & bit) === 0) {
+          nextCoalMask |= bit;
           nfuel = Math.min(maxFuel, nfuel + FUEL_PER_COAL);
         }
       }
-      stack.push({ r: nr, c: nc, entry: OPPOSITE[dir], mask: nmask, fuel: nfuel });
+      stack.push({ r: nr, c: nc, entry: nextEntry, coalMask: nextCoalMask, tunnelMask: nextTunnelMask, fuel: nfuel });
     }
   }
   return false;
 }
 
-const SIZES = [3, 4, 5, 6, 7, 8];
+const SIZES = [3, 4, 5, 6, 7, 8, 9, 10];
 const DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard'];
 const ITERATIONS_PER_COMBO = 30;
 
