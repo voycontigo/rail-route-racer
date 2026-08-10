@@ -181,10 +181,12 @@ function buildGuaranteedRoute(size: number, tunnelCount: number): {
   }
 
   const selected: typeof candidates = [];
-  for (const candidate of shuffled(candidates)) {
-    if (selected.every(existing => Math.abs(existing.index - candidate.index) > 1)) {
-      selected.push(candidate);
-      if (selected.length === tunnelCount) break;
+  if (tunnelCount > 0) {
+    for (const candidate of shuffled(candidates)) {
+      if (selected.every(existing => Math.abs(existing.index - candidate.index) > 1)) {
+        selected.push(candidate);
+        if (selected.length === tunnelCount) break;
+      }
     }
   }
 
