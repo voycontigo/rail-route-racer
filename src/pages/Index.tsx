@@ -889,7 +889,12 @@ const Index = () => {
   }, [screen, selectedPiece]);
 
   const handleArranca = useCallback(() => {
+    if (boardBlocked) {
+      setMessage('Este tablero no es resoluble. Genera uno nuevo. ⚠️');
+      return;
+    }
     const path = findPath(grid, boardSize);
+
     if (!path) {
       setMessage('¡Las vías no conectan las estaciones! Intenta de nuevo. 🚧');
       return;
