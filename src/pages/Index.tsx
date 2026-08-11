@@ -918,7 +918,7 @@ const Index = () => {
     setFuel(INITIAL_FUEL_CELLS);
     setScreen('animating');
     setMessage('');
-  }, [grid, boardSize, difficulty]);
+  }, [grid, boardSize, difficulty, boardBlocked]);
 
   const handleClear = useCallback(() => {
     setGrid(prev => prev.map(row => row.map(cell => {
