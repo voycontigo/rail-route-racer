@@ -1203,9 +1203,10 @@ const Index = () => {
       <div className="flex gap-3">
         {screen === 'playing' && (
           <>
-            <Button onClick={handleArranca} className="font-game font-bold text-base px-6">
+            <Button onClick={handleArranca} disabled={boardBlocked} className="font-game font-bold text-base px-6">
               🚂 ¡ARRANCA!
             </Button>
+
             <Button onClick={handleClear} variant="outline" className="font-game font-bold text-base">
               🧹 Limpiar
             </Button>
