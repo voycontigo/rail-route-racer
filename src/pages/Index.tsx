@@ -329,29 +329,46 @@ function generateBoardOnce(size: number, difficulty: Difficulty): { grid: CellCo
   return { grid, coal };
 }
 
+// Final solvability check used both after generation and right before rendering.
+export function isBoardSolvable(
+  grid: CellContent[][],
+  size: number,
+  difficulty: Difficulty,
+  coal: Set<string>,
+): boolean {
+  // Requires a route start→end that crosses every tunnel exactly once.
+  if (!isReachableWithTunnels(grid, size)) return false;
+  if (difficulty === 'hard') return hasFuelFeasiblePath(grid, size, coal);
+  return true;
+}
+
 export function generateBoard(size: number, difficulty: Difficulty): { grid: CellContent[][]; coal: Set<string> } {
   // For hard difficulty, ensure the produced board is fuel-feasible. Retry with
   // additional coal placement if needed; as a last resort, regenerate the whole board.
   for (let attempt = 0; attempt < 30; attempt++) {
     const board = generateBoardOnce(size, difficulty);
-    if (difficulty !== 'hard') return board;
+    if (difficulty !== 'hard') {
+      if (isBoardSolvable(board.grid, size, difficulty, board.coal)) return board;
+      continue;
+    }
     // Try to top up coal up to a reasonable cap if not feasible
     let { grid, coal } = board;
     for (let extra = 0; extra < 6; extra++) {
-      if (hasFuelFeasiblePath(grid, size, coal)) return { grid, coal };
+      if (isBoardSolvable(grid, size, difficulty, coal)) return { grid, coal };
       const more = placeCoal(grid, size, 1, coal);
       if (more.size === 0) break;
       more.forEach((k) => coal.add(k));
     }
-    if (hasFuelFeasiblePath(grid, size, coal)) return { grid, coal };
+    if (isBoardSolvable(grid, size, difficulty, coal)) return { grid, coal };
   }
-  // The seeded solution is fuel-feasible by construction; retain an explicit
+  // The seeded solution is solvable by construction; retain an explicit
   // guard instead of ever returning an unchecked board.
   while (true) {
     const board = generateBoardOnce(size, difficulty);
-    if (hasFuelFeasiblePath(board.grid, size, board.coal)) return board;
+    if (isBoardSolvable(board.grid, size, difficulty, board.coal)) return board;
   }
 }
+
 
 // ── Path Finding ───────────────────────────────────────
 function findPath(grid: CellContent[][], size: number): [number, number][] | null {
