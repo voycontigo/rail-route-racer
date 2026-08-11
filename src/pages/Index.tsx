@@ -845,11 +845,23 @@ const Index = () => {
   const [fuel, setFuel] = useState(INITIAL_FUEL_CELLS);
   const [maxFuel] = useState(INITIAL_FUEL_CELLS);
   const [message, setMessage] = useState('');
+  const [boardBlocked, setBoardBlocked] = useState(false);
   const animFrameRef = useRef<number>(0);
   const lastTimeRef = useRef<number>(0);
 
   const startGame = useCallback((size: number, diff: Difficulty) => {
-    const { grid: newGrid, coal: newCoal } = generateBoard(size, diff);
+    // Final safety net: only render a board that is provably solvable
+    // (route start→end crossing every tunnel exactly once, and fuel-feasible on hard).
+    let newGrid: CellContent[][] = [];
+    let newCoal: Set<string> = new Set();
+    let ok = false;
+    for (let attempt = 0; attempt < 10 && !ok; attempt++) {
+      const board = generateBoard(size, diff);
+      newGrid = board.grid;
+      newCoal = board.coal;
+      ok = isBoardSolvable(newGrid, size, diff, newCoal);
+    }
+    setBoardBlocked(!ok);
     setBoardSize(size);
     setDifficulty(diff);
     setGrid(newGrid);
@@ -859,9 +871,10 @@ const Index = () => {
     setTrainPath(null);
     setTrainIndex(0);
     setFuel(INITIAL_FUEL_CELLS);
-    setMessage('');
+    setMessage(ok ? '' : 'No se ha podido generar un tablero resoluble. Pulsa "Nuevo tablero". ⚠️');
     setSelectedPiece('straight_v');
   }, []);
+
 
   const handleCellClick = useCallback((r: number, c: number) => {
     if (screen !== 'playing') return;
