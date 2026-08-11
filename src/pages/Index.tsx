@@ -329,29 +329,46 @@ function generateBoardOnce(size: number, difficulty: Difficulty): { grid: CellCo
   return { grid, coal };
 }
 
+// Final solvability check used both after generation and right before rendering.
+export function isBoardSolvable(
+  grid: CellContent[][],
+  size: number,
+  difficulty: Difficulty,
+  coal: Set<string>,
+): boolean {
+  // Requires a route start→end that crosses every tunnel exactly once.
+  if (!isReachableWithTunnels(grid, size)) return false;
+  if (difficulty === 'hard') return hasFuelFeasiblePath(grid, size, coal);
+  return true;
+}
+
 export function generateBoard(size: number, difficulty: Difficulty): { grid: CellContent[][]; coal: Set<string> } {
   // For hard difficulty, ensure the produced board is fuel-feasible. Retry with
   // additional coal placement if needed; as a last resort, regenerate the whole board.
   for (let attempt = 0; attempt < 30; attempt++) {
     const board = generateBoardOnce(size, difficulty);
-    if (difficulty !== 'hard') return board;
+    if (difficulty !== 'hard') {
+      if (isBoardSolvable(board.grid, size, difficulty, board.coal)) return board;
+      continue;
+    }
     // Try to top up coal up to a reasonable cap if not feasible
     let { grid, coal } = board;
     for (let extra = 0; extra < 6; extra++) {
-      if (hasFuelFeasiblePath(grid, size, coal)) return { grid, coal };
+      if (isBoardSolvable(grid, size, difficulty, coal)) return { grid, coal };
       const more = placeCoal(grid, size, 1, coal);
       if (more.size === 0) break;
       more.forEach((k) => coal.add(k));
     }
-    if (hasFuelFeasiblePath(grid, size, coal)) return { grid, coal };
+    if (isBoardSolvable(grid, size, difficulty, coal)) return { grid, coal };
   }
-  // The seeded solution is fuel-feasible by construction; retain an explicit
+  // The seeded solution is solvable by construction; retain an explicit
   // guard instead of ever returning an unchecked board.
   while (true) {
     const board = generateBoardOnce(size, difficulty);
-    if (hasFuelFeasiblePath(board.grid, size, board.coal)) return board;
+    if (isBoardSolvable(board.grid, size, difficulty, board.coal)) return board;
   }
 }
+
 
 // ── Path Finding ───────────────────────────────────────
 function findPath(grid: CellContent[][], size: number): [number, number][] | null {
@@ -828,11 +845,23 @@ const Index = () => {
   const [fuel, setFuel] = useState(INITIAL_FUEL_CELLS);
   const [maxFuel] = useState(INITIAL_FUEL_CELLS);
   const [message, setMessage] = useState('');
+  const [boardBlocked, setBoardBlocked] = useState(false);
   const animFrameRef = useRef<number>(0);
   const lastTimeRef = useRef<number>(0);
 
   const startGame = useCallback((size: number, diff: Difficulty) => {
-    const { grid: newGrid, coal: newCoal } = generateBoard(size, diff);
+    // Final safety net: only render a board that is provably solvable
+    // (route start→end crossing every tunnel exactly once, and fuel-feasible on hard).
+    let newGrid: CellContent[][] = [];
+    let newCoal: Set<string> = new Set();
+    let ok = false;
+    for (let attempt = 0; attempt < 10 && !ok; attempt++) {
+      const board = generateBoard(size, diff);
+      newGrid = board.grid;
+      newCoal = board.coal;
+      ok = isBoardSolvable(newGrid, size, diff, newCoal);
+    }
+    setBoardBlocked(!ok);
     setBoardSize(size);
     setDifficulty(diff);
     setGrid(newGrid);
@@ -842,9 +871,10 @@ const Index = () => {
     setTrainPath(null);
     setTrainIndex(0);
     setFuel(INITIAL_FUEL_CELLS);
-    setMessage('');
+    setMessage(ok ? '' : 'No se ha podido generar un tablero resoluble. Pulsa "Nuevo tablero". ⚠️');
     setSelectedPiece('straight_v');
   }, []);
+
 
   const handleCellClick = useCallback((r: number, c: number) => {
     if (screen !== 'playing') return;
@@ -859,7 +889,12 @@ const Index = () => {
   }, [screen, selectedPiece]);
 
   const handleArranca = useCallback(() => {
+    if (boardBlocked) {
+      setMessage('Este tablero no es resoluble. Genera uno nuevo. ⚠️');
+      return;
+    }
     const path = findPath(grid, boardSize);
+
     if (!path) {
       setMessage('¡Las vías no conectan las estaciones! Intenta de nuevo. 🚧');
       return;
@@ -883,7 +918,7 @@ const Index = () => {
     setFuel(INITIAL_FUEL_CELLS);
     setScreen('animating');
     setMessage('');
-  }, [grid, boardSize, difficulty]);
+  }, [grid, boardSize, difficulty, boardBlocked]);
 
   const handleClear = useCallback(() => {
     setGrid(prev => prev.map(row => row.map(cell => {
@@ -1173,9 +1208,10 @@ const Index = () => {
       <div className="flex gap-3">
         {screen === 'playing' && (
           <>
-            <Button onClick={handleArranca} className="font-game font-bold text-base px-6">
+            <Button onClick={handleArranca} disabled={boardBlocked} className="font-game font-bold text-base px-6">
               🚂 ¡ARRANCA!
             </Button>
+
             <Button onClick={handleClear} variant="outline" className="font-game font-bold text-base">
               🧹 Limpiar
             </Button>
