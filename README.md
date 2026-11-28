@@ -50,25 +50,22 @@ en el menú principal hay un botón donde se podrá escoger el tamaño del table
 
 en todos los casos, el tablero se tiene que ajustar al tamaño de la pantalla para verlo siempre completo.
 
-This project was built with [Lovable](https://lovable.dev).
-
-**Live app**: https://rail-route-racer.lovable.app
-
-## Build with Lovable
-
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/f6781c8a-20eb-4f7b-9d23-bce00be3d424).
-
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
-
-## Development
-
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+## Desarrollo
 
 ```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
+npm install
 npm run dev
+```
+
+## APK Android
+
+La app se empaqueta con [Capacitor](https://capacitorjs.com). Cada push a GitHub lanza el workflow
+**Build APK** (`.github/workflows/android.yml`), que compila `rail-route-racer.apk` y lo deja
+como artefacto del run y como release `latest-apk`.
+
+Compilación local (requiere Android SDK y JDK 21):
+
+```sh
+npm run android:sync
+cd android && ./gradlew assembleDebug
 ```

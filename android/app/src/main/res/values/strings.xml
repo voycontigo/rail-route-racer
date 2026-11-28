@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Trenes</string>
+    <string name="title_activity_main">Trenes</string>
+    <string name="package_name">com.voycontigo.railrouteracer</string>
+    <string name="custom_url_scheme">com.voycontigo.railrouteracer</string>
+</resources>
