@@ -60,7 +60,7 @@ npm run dev
 ## APK Android
 
 La app se empaqueta con [Capacitor](https://capacitorjs.com). Cada push a GitHub lanza el workflow
-**Build APK** (`.github/workflows/android.yml`), que compila `rail-route-racer.apk` y lo deja
+**Build APK** (`.github/workflows/android.yml`), que compila `trenes.apk` y lo deja
 como artefacto del run y como release `latest-apk`.
 
 Compilación local (requiere Android SDK y JDK 21):
