@@ -901,6 +901,25 @@ function getTrainPixelPos(
   };
 }
 
+// Classic two-tone rubber eraser, tilted.
+function EraserSVG() {
+  return (
+    <svg viewBox="0 0 100 100" className="w-full h-full">
+      <g transform="rotate(-35 50 50)">
+        <rect x="12" y="34" width="76" height="32" rx="6" fill="#E91E63" />
+        <rect x="12" y="34" width="34" height="32" rx="6" fill="#1E88E5" />
+        <rect x="40" y="34" width="6" height="32" fill="#1E88E5" />
+        <rect x="12" y="34" width="76" height="9" rx="4" fill="#FFFFFF" opacity="0.25" />
+        <rect x="12" y="34" width="76" height="32" rx="6" fill="none" stroke="#5D4037" strokeWidth="2.5" />
+        <line x1="46" y1="34" x2="46" y2="66" stroke="#5D4037" strokeWidth="2" />
+      </g>
+      <circle cx="22" cy="84" r="3" fill="#E91E63" opacity="0.6" />
+      <circle cx="32" cy="89" r="2.2" fill="#E91E63" opacity="0.5" />
+      <circle cx="14" cy="91" r="1.8" fill="#E91E63" opacity="0.4" />
+    </svg>
+  );
+}
+
 // ── Cell Component ─────────────────────────────────────
 function CellView({
   content,
@@ -1236,6 +1255,7 @@ const Index = () => {
     >
       {/* Header: menu actions live behind one button so they can't be hit by accident */}
       <div className="flex items-center gap-2 w-full max-w-3xl shrink-0">
+        <div className="w-[6.5rem]">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="outline" size="icon" className="h-10 w-10 text-xl" aria-label="Opciones">
@@ -1252,11 +1272,17 @@ const Index = () => {
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        </div>
         <h2 className="font-game font-bold text-base md:text-lg text-primary flex-1 text-center">
           {diffInfo.emoji} {boardSize}×{boardSize}
         </h2>
-        {/* Spacer keeps the title centred */}
-        <div className="h-10 w-10" />
+        {isPlaying ? (
+          <Button onClick={handleClear} variant="outline" className="font-game font-bold text-sm h-10 px-3">
+            🧹 Limpiar
+          </Button>
+        ) : (
+          <div className="h-10 w-[6.5rem]" />
+        )}
       </div>
 
       {/* Fuel bar (hard only) */}
@@ -1374,7 +1400,7 @@ const Index = () => {
                 `}
               >
                 {id === 'eraser' ? (
-                  <span className="text-3xl md:text-4xl leading-none">🧽</span>
+                  <div className="w-[92%] h-[92%]"><EraserSVG /></div>
                 ) : (
                   <div className="w-full h-full"><TrackSVG type={id} /></div>
                 )}
@@ -1385,13 +1411,10 @@ const Index = () => {
       )}
 
       {/* Action buttons */}
-      <div className="flex gap-3 w-full max-w-lg shrink-0">
+      <div className="flex gap-3 w-full max-w-lg shrink-0 mt-2">
         {isPlaying && (
           <>
-            <Button onClick={handleClear} variant="outline" className="font-game font-bold text-base h-12 flex-1">
-              🧹 Limpiar
-            </Button>
-            <Button onClick={handleArranca} disabled={boardBlocked} className="font-game font-bold text-lg h-12 flex-[2]">
+            <Button onClick={handleArranca} disabled={boardBlocked} className="font-game font-bold text-lg h-12 flex-1">
               🚂 ¡ARRANCA!
             </Button>
           </>
