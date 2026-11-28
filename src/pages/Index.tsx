@@ -15,7 +15,6 @@ type CellContent = 'empty' | 'obstacle' | 'station_start' | 'station_end' | Trac
 type Direction = 'top' | 'right' | 'bottom' | 'left';
 type GameScreen = 'menu' | 'playing' | 'animating' | 'success' | 'fail';
 type Difficulty = 'easy' | 'medium' | 'hard';
-type Tool = TrackType | 'eraser';
 
 // ── Constants ──────────────────────────────────────────
 const PIECE_INFO: { type: TrackType; name: string }[] = [
@@ -901,25 +900,6 @@ function getTrainPixelPos(
   };
 }
 
-// Classic two-tone rubber eraser, tilted.
-function EraserSVG() {
-  return (
-    <svg viewBox="0 0 100 100" className="w-full h-full">
-      <g transform="rotate(-35 50 50)">
-        <rect x="12" y="34" width="76" height="32" rx="6" fill="#E91E63" />
-        <rect x="12" y="34" width="34" height="32" rx="6" fill="#1E88E5" />
-        <rect x="40" y="34" width="6" height="32" fill="#1E88E5" />
-        <rect x="12" y="34" width="76" height="9" rx="4" fill="#FFFFFF" opacity="0.25" />
-        <rect x="12" y="34" width="76" height="32" rx="6" fill="none" stroke="#5D4037" strokeWidth="2.5" />
-        <line x1="46" y1="34" x2="46" y2="66" stroke="#5D4037" strokeWidth="2" />
-      </g>
-      <circle cx="22" cy="84" r="3" fill="#E91E63" opacity="0.6" />
-      <circle cx="32" cy="89" r="2.2" fill="#E91E63" opacity="0.5" />
-      <circle cx="14" cy="91" r="1.8" fill="#E91E63" opacity="0.4" />
-    </svg>
-  );
-}
-
 // ── Cell Component ─────────────────────────────────────
 function CellView({
   content,
@@ -1006,7 +986,7 @@ const Index = () => {
   const [grid, setGrid] = useState<CellContent[][]>([]);
   const [coal, setCoal] = useState<Set<string>>(new Set());
   const [collectedCoal, setCollectedCoal] = useState<Set<string>>(new Set());
-  const [selectedPiece, setSelectedPiece] = useState<Tool>('straight_v');
+  const [selectedPiece, setSelectedPiece] = useState<TrackType>('straight_v');
   const [trainPath, setTrainPath] = useState<[number, number][] | null>(null);
   const [trainIndex, setTrainIndex] = useState(0);
   const [trainProgress, setTrainProgress] = useState(0); // 0..1 interpolation
@@ -1049,15 +1029,8 @@ const Index = () => {
     setGrid(prev => {
       const cell = prev[r][c];
       if (cell === 'obstacle' || cell === 'station_start' || cell === 'station_end' || cell === 'tunnel_h' || cell === 'tunnel_v') return prev;
-      // Empty cell: place the selected piece. Placed piece: the eraser or the
-      // same piece removes it; any other piece replaces it in one tap.
-      let next: CellContent;
-      if (cell === 'empty') {
-        if (selectedPiece === 'eraser') return prev;
-        next = selectedPiece;
-      } else {
-        next = selectedPiece === 'eraser' || selectedPiece === cell ? 'empty' : selectedPiece;
-      }
+      // Empty cell: place the selected piece. Placed piece: remove it.
+      const next: CellContent = cell === 'empty' ? selectedPiece : 'empty';
       const newGrid = prev.map(row => [...row]);
       newGrid[r][c] = next;
       return newGrid;
@@ -1239,10 +1212,9 @@ const Index = () => {
   const diffInfo = DIFFICULTIES.find(d => d.id === difficulty)!;
 
   const isPlaying = screen === 'playing';
-  const tools: { id: Tool; label: string }[] = [
-    ...PIECE_INFO.map(({ type, name }) => ({ id: type as Tool, label: name })),
-    { id: 'eraser', label: 'Borrar' },
-  ];
+  // Laid out like the shapes they draw: corners at the corners, straights in the middle.
+  const paletteOrder: TrackType[] = ['curve_br', 'straight_h', 'curve_bl', 'curve_tr', 'straight_v', 'curve_tl'];
+  const tools = paletteOrder.map(type => ({ id: type, label: PIECE_INFO.find(p => p.type === type)!.name }));
 
   return (
     <div
@@ -1377,38 +1349,33 @@ const Index = () => {
         </p>
       )}
 
-      {/* Piece palette: big buttons near the thumbs, away from the menu */}
-      {(
-        <div style={{ maxWidth: 'min(100%, 22rem, 34dvh)' }} className={`grid grid-cols-4 gap-2 w-full shrink-0 ${isPlaying ? '' : 'opacity-40 pointer-events-none'}`}>
-          {tools.map(({ id, label }) => {
-            const selected = selectedPiece === id;
-            return (
-              <button
-                key={id}
-                onClick={() => setSelectedPiece(id)}
-                disabled={!isPlaying}
-                style={{ touchAction: 'manipulation' }}
-                aria-label={label}
-                aria-pressed={selected}
-                className={`
-                  aspect-square rounded-xl border-[3px] transition-all overflow-hidden
-                  flex items-center justify-center
-                  ${selected
-                    ? 'border-primary ring-2 ring-primary/40 scale-105 shadow-lg'
-                    : 'border-border shadow-sm active:scale-95'}
-                  ${id === 'eraser' ? 'bg-card' : 'bg-game-cell'}
-                `}
-              >
-                {id === 'eraser' ? (
-                  <div className="w-[92%] h-[92%]"><EraserSVG /></div>
-                ) : (
-                  <div className="w-full h-full"><TrackSVG type={id} /></div>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      )}
+      {/* Piece palette: 2 rows × 3, full width */}
+      <div
+        style={{ maxWidth: 'min(100%, 46dvh)' }}
+        className={`grid grid-cols-3 gap-3 w-full shrink-0 ${isPlaying ? '' : 'opacity-40 pointer-events-none'}`}
+      >
+        {tools.map(({ id, label }) => {
+          const selected = selectedPiece === id;
+          return (
+            <button
+              key={id}
+              onClick={() => setSelectedPiece(id)}
+              disabled={!isPlaying}
+              style={{ touchAction: 'manipulation' }}
+              aria-label={label}
+              aria-pressed={selected}
+              className={`
+                aspect-square rounded-2xl border-4 transition-all overflow-hidden bg-game-cell
+                ${selected
+                  ? 'border-primary ring-4 ring-primary/30 shadow-lg'
+                  : 'border-border shadow-sm active:scale-95'}
+              `}
+            >
+              <TrackSVG type={id} />
+            </button>
+          );
+        })}
+      </div>
 
       {/* Action buttons */}
       <div className="flex gap-3 w-full max-w-lg shrink-0 mt-2">
