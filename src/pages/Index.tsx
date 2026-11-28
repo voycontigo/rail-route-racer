@@ -1,5 +1,12 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 
 // ── Types ──────────────────────────────────────────────
 type TrackType = 'straight_v' | 'straight_h' | 'curve_br' | 'curve_bl' | 'curve_tr' | 'curve_tl';
@@ -8,6 +15,7 @@ type CellContent = 'empty' | 'obstacle' | 'station_start' | 'station_end' | Trac
 type Direction = 'top' | 'right' | 'bottom' | 'left';
 type GameScreen = 'menu' | 'playing' | 'animating' | 'success' | 'fail';
 type Difficulty = 'easy' | 'medium' | 'hard';
+type Tool = TrackType | 'eraser';
 
 // ── Constants ──────────────────────────────────────────
 const PIECE_INFO: { type: TrackType; name: string }[] = [
@@ -979,7 +987,7 @@ const Index = () => {
   const [grid, setGrid] = useState<CellContent[][]>([]);
   const [coal, setCoal] = useState<Set<string>>(new Set());
   const [collectedCoal, setCollectedCoal] = useState<Set<string>>(new Set());
-  const [selectedPiece, setSelectedPiece] = useState<TrackType>('straight_v');
+  const [selectedPiece, setSelectedPiece] = useState<Tool>('straight_v');
   const [trainPath, setTrainPath] = useState<[number, number][] | null>(null);
   const [trainIndex, setTrainIndex] = useState(0);
   const [trainProgress, setTrainProgress] = useState(0); // 0..1 interpolation
@@ -1022,8 +1030,17 @@ const Index = () => {
     setGrid(prev => {
       const cell = prev[r][c];
       if (cell === 'obstacle' || cell === 'station_start' || cell === 'station_end' || cell === 'tunnel_h' || cell === 'tunnel_v') return prev;
+      // Empty cell: place the selected piece. Placed piece: the eraser or the
+      // same piece removes it; any other piece replaces it in one tap.
+      let next: CellContent;
+      if (cell === 'empty') {
+        if (selectedPiece === 'eraser') return prev;
+        next = selectedPiece;
+      } else {
+        next = selectedPiece === 'eraser' || selectedPiece === cell ? 'empty' : selectedPiece;
+      }
       const newGrid = prev.map(row => [...row]);
-      newGrid[r][c] = cell === 'empty' ? selectedPiece : 'empty';
+      newGrid[r][c] = next;
       return newGrid;
     });
     setMessage('');
@@ -1202,24 +1219,49 @@ const Index = () => {
   const fuelColor = fuelPct > 50 ? 'bg-green-500' : fuelPct > 25 ? 'bg-yellow-500' : 'bg-red-500';
   const diffInfo = DIFFICULTIES.find(d => d.id === difficulty)!;
 
+  const isPlaying = screen === 'playing';
+  const tools: { id: Tool; label: string }[] = [
+    ...PIECE_INFO.map(({ type, name }) => ({ id: type as Tool, label: name })),
+    { id: 'eraser', label: 'Borrar' },
+  ];
+
   return (
-    <div className="min-h-screen flex flex-col items-center bg-background p-2 md:p-4 gap-2">
-      {/* Header */}
-      <div className="flex items-center gap-3 w-full max-w-3xl">
-        <Button variant="ghost" onClick={() => setScreen('menu')} className="font-game text-sm">
-          ← Menú
-        </Button>
+    <div
+      className="flex flex-col items-center bg-background px-2 md:px-4 gap-2 select-none"
+      style={{
+        height: '100dvh',
+        paddingTop: 'max(env(safe-area-inset-top), var(--safe-area-inset-top, 0px), 0.5rem)',
+        paddingBottom: 'max(env(safe-area-inset-bottom), var(--safe-area-inset-bottom, 0px), 0.5rem)',
+      }}
+    >
+      {/* Header: menu actions live behind one button so they can't be hit by accident */}
+      <div className="flex items-center gap-2 w-full max-w-3xl shrink-0">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" size="icon" className="h-10 w-10 text-xl" aria-label="Opciones">
+              ☰
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="font-game">
+            <DropdownMenuItem onSelect={handleNewBoard} className="text-base py-3">
+              🎲 Nuevo tablero
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => setScreen('menu')} className="text-base py-3">
+              🏠 Menú principal
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
         <h2 className="font-game font-bold text-base md:text-lg text-primary flex-1 text-center">
           {diffInfo.emoji} {boardSize}×{boardSize}
         </h2>
-        <Button variant="ghost" onClick={handleNewBoard} className="font-game text-sm">
-          🔄 Nuevo
-        </Button>
+        {/* Spacer keeps the title centred */}
+        <div className="h-10 w-10" />
       </div>
 
       {/* Fuel bar (hard only) */}
       {difficulty === 'hard' && (
-        <div className="w-full max-w-md flex items-center gap-2 px-2">
+        <div className="w-full max-w-md flex items-center gap-2 px-2 shrink-0">
           <span className="text-xl">⛽</span>
           <div className="flex-1 h-4 bg-muted rounded-full overflow-hidden border border-border">
             <div
@@ -1233,43 +1275,15 @@ const Index = () => {
         </div>
       )}
 
-      {/* Piece Palette */}
-      <div className="flex gap-1 md:gap-2 flex-wrap justify-center">
-        {PIECE_INFO.map(({ type, name }) => (
-          <button
-            key={type}
-            onClick={() => { setSelectedPiece(type); }}
-            disabled={screen !== 'playing'}
-            className={`
-              flex flex-col items-center gap-0.5 p-1 md:p-2 rounded-lg border-2 transition-all
-              ${selectedPiece === type
-                ? 'border-primary bg-primary/10 scale-105 shadow-md'
-                : 'border-border bg-card hover:border-primary/50'
-              }
-              ${screen !== 'playing' ? 'opacity-50' : ''}
-            `}
-          >
-            <div className="w-8 h-8 md:w-10 md:h-10 bg-game-cell rounded">
-              <TrackSVG type={type} />
-            </div>
-            <span className="text-[10px] md:text-xs font-game font-medium text-foreground leading-tight text-center">
-              {name}
-            </span>
-          </button>
-        ))}
-      </div>
-
-      {/* Board */}
-      <div
-        className="flex-1 flex items-center justify-center w-full"
-        style={{ maxHeight: 'calc(100vh - 14rem)' }}
-      >
+      {/* Board: takes all remaining space, always square */}
+      <div className="flex-1 min-h-0 w-full flex items-center justify-center" style={{ containerType: 'size' }}>
         <div
           className="relative grid gap-0 border-2 border-foreground/20 rounded-lg overflow-hidden shadow-lg"
           style={{
             gridTemplateColumns: `repeat(${boardSize}, 1fr)`,
-            width: `min(calc(100vw - 1rem), calc(100vh - 16rem))`,
-            height: `min(calc(100vw - 1rem), calc(100vh - 16rem))`,
+            width: 'min(100cqw, 100cqh, 40rem)',
+            height: 'min(100cqw, 100cqh, 40rem)',
+            touchAction: 'manipulation',
           }}
         >
           {grid.map((row, r) =>
@@ -1282,7 +1296,7 @@ const Index = () => {
                   content={cell}
                   onClick={() => handleCellClick(r, c)}
                   isOnPath={trainPath?.some(([pr, pc]) => pr === r && pc === c) ?? false}
-                  disabled={screen !== 'playing'}
+                  disabled={!isPlaying}
                   hasCoal={showCoal}
                 />
               );
@@ -1296,7 +1310,7 @@ const Index = () => {
               style={{
                 left: `${trainPixelPos.x}%`,
                 top: `${trainPixelPos.y}%`,
-              width: `min(${140 / boardSize}vmin, 5rem)`,
+                width: `min(${140 / boardSize}vmin, 5rem)`,
                 aspectRatio: '1 / 1',
                 transform: `translate(-50%, -50%) rotate(${trainVisual?.rotation ?? 0}deg)`,
                 filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.3))',
@@ -1320,51 +1334,75 @@ const Index = () => {
         </div>
       </div>
 
-      {/* Message */}
+      {/* Messages */}
       {message && (
-        <div className="text-center text-accent font-game font-semibold text-sm md:text-base animate-bounce-in">
+        <div className="text-center text-accent font-game font-semibold text-sm md:text-base animate-bounce-in shrink-0">
           {message}
         </div>
       )}
-
-      {/* Success message */}
       {screen === 'success' && (
-        <div className="text-center animate-bounce-in">
-          <p className="text-2xl md:text-3xl font-game font-bold text-primary">
-            🎉 ¡El tren llegó a su destino! 🎉
-          </p>
-        </div>
+        <p className="text-center text-2xl md:text-3xl font-game font-bold text-primary animate-bounce-in shrink-0">
+          🎉 ¡El tren llegó a su destino! 🎉
+        </p>
       )}
-
-      {/* Fail message */}
       {screen === 'fail' && (
-        <div className="text-center animate-bounce-in">
-          <p className="text-xl md:text-2xl font-game font-bold text-destructive">
-            💥 ¡Misión fallida!
-          </p>
+        <p className="text-center text-xl md:text-2xl font-game font-bold text-destructive animate-bounce-in shrink-0">
+          💥 ¡Misión fallida!
+        </p>
+      )}
+
+      {/* Piece palette: big buttons near the thumbs, away from the menu */}
+      {(
+        <div style={{ maxWidth: 'min(100%, 22rem, 34dvh)' }} className={`grid grid-cols-4 gap-2 w-full shrink-0 ${isPlaying ? '' : 'opacity-40 pointer-events-none'}`}>
+          {tools.map(({ id, label }) => {
+            const selected = selectedPiece === id;
+            return (
+              <button
+                key={id}
+                onClick={() => setSelectedPiece(id)}
+                disabled={!isPlaying}
+                style={{ touchAction: 'manipulation' }}
+                aria-label={label}
+                aria-pressed={selected}
+                className={`
+                  aspect-square rounded-xl border-[3px] transition-all overflow-hidden
+                  flex items-center justify-center
+                  ${selected
+                    ? 'border-primary ring-2 ring-primary/40 scale-105 shadow-lg'
+                    : 'border-border shadow-sm active:scale-95'}
+                  ${id === 'eraser' ? 'bg-card' : 'bg-game-cell'}
+                `}
+              >
+                {id === 'eraser' ? (
+                  <span className="text-3xl md:text-4xl leading-none">🧽</span>
+                ) : (
+                  <div className="w-full h-full"><TrackSVG type={id} /></div>
+                )}
+              </button>
+            );
+          })}
         </div>
       )}
 
-      {/* Action Buttons */}
-      <div className="flex gap-3">
-        {screen === 'playing' && (
+      {/* Action buttons */}
+      <div className="flex gap-3 w-full max-w-lg shrink-0">
+        {isPlaying && (
           <>
-            <Button onClick={handleArranca} disabled={boardBlocked} className="font-game font-bold text-base px-6">
-              🚂 ¡ARRANCA!
-            </Button>
-
-            <Button onClick={handleClear} variant="outline" className="font-game font-bold text-base">
+            <Button onClick={handleClear} variant="outline" className="font-game font-bold text-base h-12 flex-1">
               🧹 Limpiar
+            </Button>
+            <Button onClick={handleArranca} disabled={boardBlocked} className="font-game font-bold text-lg h-12 flex-[2]">
+              🚂 ¡ARRANCA!
             </Button>
           </>
         )}
         {(screen === 'success' || screen === 'fail') && (
           <>
-            <Button onClick={handleNewBoard} className="font-game font-bold text-base px-6">
-              🎲 Nuevo tablero
-            </Button>
-            <Button onClick={handleClear} variant="outline" className="font-game font-bold text-base">
+            <Button onClick={handleClear} variant="outline" className="font-game font-bold text-base h-12 flex-1">
               🔄 Reintentar
+            </Button>
+            <Button onClick={handleNewBoard} className="font-game font-bold text-base h-12 flex-1">
+              🎲 Nuevo tablero
             </Button>
           </>
         )}
