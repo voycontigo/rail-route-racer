@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import {
   generateBoard,
   isReachableWithTunnels,
+  findSimpleRoute,
+  isValidRoute,
   INITIAL_FUEL_CELLS,
   FUEL_PER_COAL,
 } from '@/pages/Index';
@@ -199,7 +201,7 @@ describe('Board generation invariants', () => {
     for (const difficulty of DIFFICULTIES) {
       it(`size=${size} difficulty=${difficulty}: ${ITERATIONS_PER_COMBO} boards are valid`, () => {
         for (let i = 0; i < ITERATIONS_PER_COMBO; i++) {
-          const { grid, coal } = generateBoard(size, difficulty);
+          const { grid, coal, route } = generateBoard(size, difficulty);
 
           // Stations are in the right place
           expect(grid[0][0]).toBe('station_start');
@@ -214,6 +216,14 @@ describe('Board generation invariants', () => {
             isReachableWithTunnels(grid, size),
             `no path on size=${size} diff=${difficulty} iter=${i}`,
           ).toBe(true);
+
+          // The witness route is buildable without crossing any track
+          const fuelCoal = difficulty === 'hard' ? coal : undefined;
+          expect(isValidRoute(grid, size, route, fuelCoal), `witness route invalid size=${size} diff=${difficulty}`).toBe(true);
+
+          // An independent exhaustive search also finds a route that never reuses a cell
+          const found = findSimpleRoute(grid, size, fuelCoal, 3000000);
+          expect(Array.isArray(found), `no simple route size=${size} diff=${difficulty} iter=${i}`).toBe(true);
 
           if (difficulty === 'hard') {
             // The shortest path (no fuel constraint) gives lower bound on steps
@@ -230,4 +240,37 @@ describe('Board generation invariants', () => {
       });
     }
   }
+});
+
+describe('Tunnel placement', () => {
+  it('places a good share of tunnels away from the board edge', () => {
+    for (const size of [6, 7, 8, 9, 10]) {
+      let total = 0;
+      let inner = 0;
+      for (let i = 0; i < 200; i++) {
+        const { grid } = generateBoard(size, 'medium');
+        for (let r = 0; r < size; r++) {
+          for (let c = 0; c < size; c++) {
+            if (grid[r][c] !== 'tunnel_h' && grid[r][c] !== 'tunnel_v') continue;
+            total++;
+            if (Math.min(r, c, size - 1 - r, size - 1 - c) >= 1) inner++;
+          }
+        }
+      }
+      expect(inner / total, `size=${size} inner share`).toBeGreaterThan(0.6);
+    }
+  });
+});
+
+describe('isValidRoute', () => {
+  it('rejects a route that passes through the same cell twice', () => {
+    const grid = [
+      ['station_start', 'empty', 'empty'],
+      ['empty', 'empty', 'empty'],
+      ['empty', 'empty', 'station_end'],
+    ] as Parameters<typeof isValidRoute>[0];
+    const loop: [number, number][] = [[0, 0], [0, 1], [1, 1], [1, 0], [0, 0], [1, 0], [2, 0], [2, 1], [2, 2]];
+    expect(isValidRoute(grid, 3, loop)).toBe(false);
+    expect(isValidRoute(grid, 3, [[0, 0], [0, 1], [1, 1], [2, 1], [2, 2]])).toBe(true);
+  });
 });
