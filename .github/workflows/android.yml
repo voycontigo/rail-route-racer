@@ -1,0 +1,52 @@
+name: Build APK
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Build web + sync Android
+        run: |
+          npm ci
+          npm test
+          npm run android:sync
+
+      - name: Build APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug -PversionCode=${{ github.run_number }}
+          cp app/build/outputs/apk/debug/app-debug.apk ../rail-route-racer.apk
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: rail-route-racer-apk
+          path: rail-route-racer.apk
+
+      - name: Publish release latest-apk
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest-apk
+          name: Último APK
+          body: "Build #${{ github.run_number }} — commit ${{ github.sha }}"
+          prerelease: true
+          make_latest: false
+          files: rail-route-racer.apk
