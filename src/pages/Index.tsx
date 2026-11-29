@@ -1,4 +1,15 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, Suspense, lazy } from 'react';
+
+const Train3D = lazy(() => import('@/components/Train3D'));
+
+const webglAvailable = (): boolean => {
+  try {
+    const c = document.createElement('canvas');
+    return !!(c.getContext('webgl2') || c.getContext('webgl'));
+  } catch {
+    return false;
+  }
+};
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -994,6 +1005,7 @@ const Index = () => {
   const [maxFuel] = useState(INITIAL_FUEL_CELLS);
   const [message, setMessage] = useState('');
   const [boardBlocked, setBoardBlocked] = useState(false);
+  const [show3D, setShow3D] = useState(false);
   const animFrameRef = useRef<number>(0);
   const lastTimeRef = useRef<number>(0);
 
@@ -1016,6 +1028,7 @@ const Index = () => {
     setCoal(newCoal);
     setCollectedCoal(new Set());
     setScreen('playing');
+    setShow3D(false);
     setTrainPath(null);
     setTrainIndex(0);
     setFuel(INITIAL_FUEL_CELLS);
@@ -1066,6 +1079,7 @@ const Index = () => {
     setTrainIndex(0);
     setCollectedCoal(new Set());
     setFuel(INITIAL_FUEL_CELLS);
+    setShow3D(webglAvailable());
     setScreen('animating');
     setMessage('');
   }, [grid, boardSize, difficulty, boardBlocked]);
@@ -1079,6 +1093,7 @@ const Index = () => {
     setTrainIndex(0);
     setCollectedCoal(new Set());
     setFuel(INITIAL_FUEL_CELLS);
+    setShow3D(false);
     setScreen('playing');
     setMessage('');
   }, []);
@@ -1089,7 +1104,8 @@ const Index = () => {
 
   // Train animation with requestAnimationFrame for smooth movement
   useEffect(() => {
-    if (screen !== 'animating' || !trainPath) return;
+    // The 3D view drives its own animation; this is the 2D fallback.
+    if (screen !== 'animating' || !trainPath || show3D) return;
     const SPEED = 2.2; // cells per second
     lastTimeRef.current = 0;
     let currentIndex = 0;
@@ -1148,7 +1164,7 @@ const Index = () => {
 
     animFrameRef.current = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(animFrameRef.current);
-  }, [screen, trainPath, difficulty, coal, maxFuel]);
+  }, [screen, trainPath, difficulty, coal, maxFuel, show3D]);
 
   // ── MENU ──
   if (screen === 'menu') {
@@ -1397,6 +1413,31 @@ const Index = () => {
           </>
         )}
       </div>
+
+      {show3D && trainPath && (
+        <Suspense fallback={<div className="fixed inset-0 z-50 bg-[#9fd7f5]" />}>
+          <Train3D
+            grid={grid}
+            size={boardSize}
+            path={trainPath}
+            coal={coal}
+            hard={difficulty === 'hard'}
+            initialFuel={INITIAL_FUEL_CELLS}
+            fuelPerCoal={FUEL_PER_COAL}
+            onFinish={(outcome, stopIndex, collected) => {
+              setTrainIndex(stopIndex);
+              setTrainProgress(outcome === 'success' ? 1 : 0);
+              setCollectedCoal(collected);
+              setScreen(outcome);
+              if (outcome === 'fail') setMessage('¡Te has quedado sin combustible! ⛽');
+            }}
+            onClose={() => setShow3D(false)}
+            onRetry={handleClear}
+            onNewBoard={handleNewBoard}
+            onUnavailable={() => setShow3D(false)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 };
