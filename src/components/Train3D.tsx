@@ -95,7 +95,7 @@ export default function Train3D(props: Train3DProps) {
     sun.position.set(-N * 0.7, N * 1.3, -N * 0.55);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
-    const half = N / 2 + 1.5;
+    const half = N / 2 + 2.5;
     Object.assign(sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half, near: 0.5, far: N * 4 + 10 });
     scene.add(sun);
 
@@ -104,7 +104,8 @@ export default function Train3D(props: Train3DProps) {
     const shadowy = (o: THREE.Object3D) => { o.traverse(m => { if ((m as THREE.Mesh).isMesh) { m.castShadow = true; m.receiveShadow = true; } }); return o; };
 
     // ── Ground ──
-    const base = new THREE.Mesh(new THREE.BoxGeometry(N + 0.6, 0.4, N + 0.6), mat('#6d4c33'));
+    const earth = mat('#6d4c33'), lawn = mat('#8fca73');
+    const base = new THREE.Mesh(new THREE.BoxGeometry(N + 3.4, 0.4, N + 3.4), [earth, earth, lawn, earth, earth, earth]);
     base.position.y = -0.25; base.receiveShadow = true; scene.add(base);
     const tileGeo = new THREE.BoxGeometry(0.98, 0.1, 0.98);
     const tileA = mat('#7cc07c'), tileB = mat('#74b874');
@@ -308,24 +309,87 @@ export default function Train3D(props: Train3DProps) {
         coalPiles.set(key, shadowy(g)); scene.add(g);
       }
     }
-    function house(x: number, z: number, wall: string, roof: string, rotY: number) {
-      const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rotY;
-      const body = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.38, 0.42), mat(wall)); body.position.y = 0.19;
-      const top = new THREE.Mesh(new THREE.ConeGeometry(0.48, 0.3, 4), mat(roof));
-      top.position.y = 0.53; top.rotation.y = Math.PI / 4; top.scale.set(1, 1, 0.72);
-      const chim = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.16, 0.08), mat(roof)); chim.position.set(0.15, 0.62, 0.05);
-      const door = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.18, 0.01), mat('#5d4037')); door.position.set(0, 0.09, 0.215);
-      g.add(body, top, chim, door); scene.add(shadowy(g));
+    // ── Stations: building, platform, canopy, sign, clock, bench, lamp, flowers ──
+    // Local frame: the platform's front edge is z = 0 (facing the track), everything else at z < 0.
+    function labelTexture(text: string, bg: string) {
+      const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64;
+      const g = cv.getContext('2d')!;
+      g.fillStyle = bg; g.fillRect(0, 0, 256, 64);
+      g.strokeStyle = '#ffffff'; g.lineWidth = 6; g.strokeRect(5, 5, 246, 54);
+      g.fillStyle = '#ffffff'; g.font = 'bold 40px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(text, 128, 35);
+      const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+      return t;
     }
-    const platMat = mat('#cfd8dc');
-    for (const [r, c] of [[0, 0], [N - 1, N - 1]]) {
-      const plat = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.02, 0.96), platMat);
-      plat.position.set(cx(c), 0.0, cz(r)); plat.receiveShadow = true; scene.add(plat);
+    function clockTexture() {
+      const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+      const g = cv.getContext('2d')!;
+      g.fillStyle = '#ffffff'; g.beginPath(); g.arc(32, 32, 30, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = '#263238'; g.lineWidth = 4; g.stroke();
+      g.lineCap = 'round'; g.beginPath(); g.moveTo(32, 32); g.lineTo(32, 12); g.moveTo(32, 32); g.lineTo(46, 38); g.stroke();
+      const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+      return t;
     }
-    house(cx(0), cz(0) - 0.7, '#a5d6a7', '#1b5e20', 0);
-    house(cx(N - 1) + 0.72, cz(N - 1), '#f8bbd0', '#b71c1c', -Math.PI / 2);
+    function station(x: number, z: number, rotY: number, theme: string, themeDark: string, label: string) {
+      const g = new THREE.Group(); g.position.set(x, -0.05, z); g.rotation.y = rotY;
+      const box = (w: number, h: number, d: number, m: THREE.Material, px: number, py: number, pz: number) => {
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); mesh.position.set(px, py, pz); g.add(mesh); return mesh;
+      };
+      const cream = mat('#fff3e0'), stone = mat('#bcaaa4'), white = mat('#ffffff'), wood = mat('#8d6e63');
+      const themeM = mat(theme, { roughness: 0.6 }), darkM = mat(themeDark, { roughness: 0.6 });
+      const glass = mat('#90caf9', { roughness: 0.2, metalness: 0.1 });
+      // platform with a yellow safety line
+      box(1.5, 0.1, 0.42, stone, 0, 0.05, -0.21);
+      box(1.5, 0.012, 0.05, mat('#ffd54f'), 0, 0.106, -0.04);
+      // building
+      const BZ = -0.62;
+      box(1.0, 0.06, 0.4, mat('#8d6e63'), 0, 0.13, BZ);               // plinth
+      box(0.96, 0.4, 0.36, cream, 0, 0.36, BZ);                        // walls
+      for (const sx of [-0.49, 0.49]) box(0.04, 0.42, 0.38, themeM, sx, 0.37, BZ); // corner trims
+      // gabled roof (triangular prism) with overhang
+      const roofShape = new THREE.Shape();
+      roofShape.moveTo(-0.27, 0); roofShape.lineTo(0, 0.24); roofShape.lineTo(0.27, 0); roofShape.lineTo(-0.27, 0);
+      const roofGeo = new THREE.ExtrudeGeometry(roofShape, { depth: 1.12, bevelEnabled: false });
+      roofGeo.translate(0, 0, -0.56);
+      const roof = new THREE.Mesh(roofGeo, darkM);
+      roof.rotation.y = Math.PI / 2; roof.position.set(0, 0.56, BZ); g.add(roof);
+      box(0.08, 0.2, 0.08, darkM, 0.28, 0.76, BZ - 0.05);              // chimney
+      // door, windows, sign, clock (front face at BZ + 0.18)
+      const FZ = BZ + 0.185;
+      box(0.16, 0.26, 0.02, themeM, 0, 0.29, FZ);
+      box(0.03, 0.03, 0.025, mat('#ffd54f', { metalness: 0.6 }), 0.05, 0.28, FZ + 0.005);
+      for (const wx of [-0.3, 0.3]) {
+        box(0.2, 0.17, 0.015, white, wx, 0.38, FZ);
+        box(0.16, 0.13, 0.02, glass, wx, 0.38, FZ + 0.003);
+        box(0.012, 0.13, 0.025, white, wx, 0.38, FZ + 0.004);
+        box(0.22, 0.03, 0.06, white, wx, 0.285, FZ + 0.02);             // sill
+        // flower box
+        box(0.2, 0.05, 0.06, wood, wx, 0.245, FZ + 0.04);
+        for (let i = 0; i < 4; i++) {
+          const f = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), mat(i % 2 ? '#ff7043' : '#ffee58'));
+          f.position.set(wx - 0.075 + i * 0.05, 0.285, FZ + 0.04); g.add(f);
+        }
+      }
+      const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.125), new THREE.MeshBasicMaterial({ map: labelTexture(label, themeDark) }));
+      sign.position.set(0, 0.5, FZ + 0.012); g.add(sign);
+      const clock = new THREE.Mesh(new THREE.CircleGeometry(0.06, 24), new THREE.MeshBasicMaterial({ map: clockTexture() }));
+      clock.position.set(0, 0.66, FZ + 0.02); g.add(clock);
+      // canopy over the platform on slim posts
+      const canopy = box(1.36, 0.03, 0.42, themeM, 0, 0.5, -0.24);
+      canopy.rotation.x = -0.12;
+      box(1.4, 0.03, 0.03, white, 0, 0.47, -0.04);                     // canopy edge trim
+      for (const px of [-0.6, 0, 0.6]) box(0.03, 0.4, 0.03, white, px, 0.3, -0.1);
+      // bench and lamp
+      box(0.24, 0.02, 0.07, wood, -0.42, 0.17, -0.2);
+      box(0.24, 0.07, 0.015, wood, -0.42, 0.21, -0.235);
+      for (const bx of [-0.52, -0.32]) box(0.015, 0.06, 0.06, black, bx, 0.13, -0.2);
+      box(0.02, 0.38, 0.02, black, 0.66, 0.29, -0.3);
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), new THREE.MeshBasicMaterial({ color: '#fff59d' }));
+      bulb.position.set(0.66, 0.5, -0.3); g.add(bulb);
+      scene.add(shadowy(g));
+    }
     const treeTrunk = mat('#6d4c41'), treeTop = mat('#2e7d32');
-    const ring = N / 2 + 1.6;
+    const ring = N / 2 + 2.3;
     for (let i = 0; i < 12; i++) {
       const a = (i / 12) * Math.PI * 2 + 0.3;
       const d = ring + (i % 3) * 0.7;
@@ -338,6 +402,9 @@ export default function Train3D(props: Train3DProps) {
     // ── Train ──
     const gold = mat('#ffc107', { metalness: 0.6, roughness: 0.3 });
     const black = mat('#263238', { roughness: 0.5 });
+    // start station north of the first cell, end station east of the last one
+    station(cx(0), cz(0) - 0.5, 0, '#43a047', '#1b5e20', 'INICIO');
+    station(cx(N - 1) + 0.5, cz(N - 1), -Math.PI / 2, '#e53935', '#b71c1c', 'FINAL');
     function wheelSet(g: THREE.Group, xs: number[], rad: number) {
       const wheels: THREE.Mesh[] = [];
       for (const x of xs) for (const z of [-0.1, 0.1]) {
@@ -381,7 +448,8 @@ export default function Train3D(props: Train3DProps) {
     // ── Cameras ──
     const centre = new THREE.Vector3(0, 0, 0);
     let topPos = new THREE.Vector3();
-    const overPos = new THREE.Vector3(-0.65 * N, 0.95 * N + 1, 1.05 * N + 1);
+    const overDir = new THREE.Vector3(-0.22, 1.15, 0.85).normalize();
+    const overPos = new THREE.Vector3();
     function resize() {
       const w = canvas.clientWidth, h = canvas.clientHeight;
       renderer.setSize(w, h, false);
@@ -391,6 +459,22 @@ export default function Train3D(props: Train3DProps) {
       const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
       const fit = (N / 2 + 0.5) / Math.min(tanV, tanV * camera.aspect);
       topPos = new THREE.Vector3(0, fit + 0.5, 0.01);
+      // Overview: the closest distance at which every corner of the board and both
+      // stations projects on screen (leaving room for the buttons at the bottom).
+      const ext = N / 2 + 1.0;
+      const corners: THREE.Vector3[] = [];
+      for (const x of [-ext, ext]) for (const y of [0, 0.9]) for (const z of [-ext, ext]) corners.push(new THREE.Vector3(x, y, z));
+      const probe = camera.clone();
+      const fits = (d: number) => {
+        probe.position.copy(overDir).multiplyScalar(d); probe.lookAt(centre); probe.updateMatrixWorld();
+        return corners.every(c => {
+          const v = c.clone().project(probe);
+          return v.z < 1 && Math.abs(v.x) <= 0.97 && v.y <= 0.9 && v.y >= -0.72;
+        });
+      };
+      let lo = 1, hi = 200;
+      for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (fits(mid)) hi = mid; else lo = mid; }
+      overPos.copy(overDir).multiplyScalar(hi);
     }
     const ro = new ResizeObserver(resize);
     ro.observe(canvas);
@@ -484,6 +568,9 @@ export default function Train3D(props: Train3DProps) {
         }
       }
       camera.position.copy(camPos); camera.lookAt(camLook);
+      // keep the board clear of fog at any zoom
+      const fog = scene.fog as THREE.Fog, dc = camPos.length();
+      fog.near = dc + N * 0.3; fog.far = dc + N * 2 + 12;
       renderer.render(scene, camera);
       raf = requestAnimationFrame(tick);
     };
