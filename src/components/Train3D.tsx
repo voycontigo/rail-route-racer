@@ -544,18 +544,34 @@ export default function Train3D(props: Train3DProps) {
       const spin = moving ? -dt * SPEED * (fastRef.current ? 2.2 : 1) / 0.055 : 0;
       allWheels.forEach(w => { w.rotation.y += spin; });
 
+      // Smoke: small puffs up close; bigger, longer trails in the overview so it reads from afar.
+      const far = camModeRef.current === 'overview';
       puffTimer += dt;
-      if (moving && puffTimer > 0.18 && k < 0.5) {
+      if (moving && puffTimer > (far ? 0.12 : 0.18) && k < 0.5) {
         puffTimer = 0;
-        const m = new THREE.Mesh(puffGeo, new THREE.MeshStandardMaterial({ color: '#f5f5f5', transparent: true, opacity: 0.7 }));
-        chimney.getWorldPosition(m.position); m.position.y += 0.06; m.userData.age = 0;
+        const shade = 0.9 + Math.random() * 0.08;
+        const m = new THREE.Mesh(puffGeo, new THREE.MeshStandardMaterial({
+          color: new THREE.Color(shade, shade, shade), transparent: true, opacity: far ? 0.8 : 0.7, depthWrite: false,
+        }));
+        chimney.getWorldPosition(m.position); m.position.y += 0.06;
+        const { tan } = sample(s);
+        m.userData = {
+          age: 0,
+          life: far ? 2.6 : 1,
+          base: far ? 2.8 : 1,
+          // drift backwards along the track plus a light breeze
+          vel: new THREE.Vector3(-tan.x * 0.1 + 0.05, far ? 0.5 : 0.3, -tan.z * 0.1 + 0.03),
+        };
         scene.add(m); puffs.push(m);
       }
       for (let i = puffs.length - 1; i >= 0; i--) {
-        const m = puffs[i]; m.userData.age += dt;
-        m.position.y += dt * 0.3; m.scale.setScalar(1 + m.userData.age * 1.6);
-        (m.material as THREE.MeshStandardMaterial).opacity = Math.max(0, 0.7 - m.userData.age * 0.7);
-        if (m.userData.age > 1) { scene.remove(m); (m.material as THREE.Material).dispose(); puffs.splice(i, 1); }
+        const m = puffs[i]; const u = m.userData;
+        u.age += dt;
+        m.position.addScaledVector(u.vel, dt);
+        const t = u.age / u.life;
+        m.scale.setScalar(u.base * (1 + t * 2.2));
+        (m.material as THREE.MeshStandardMaterial).opacity = Math.max(0, (u.base > 1 ? 0.8 : 0.7) * (1 - t * t));
+        if (t >= 1) { scene.remove(m); (m.material as THREE.Material).dispose(); puffs.splice(i, 1); }
       }
 
       if (intro >= 1) {
