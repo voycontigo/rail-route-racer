@@ -89,6 +89,14 @@
     @apply border-border;
   }
 
+  /* The board always fits the screen: no pinch or double-tap zoom anywhere. */
+  html,
+  body {
+    touch-action: pan-x pan-y;
+    overscroll-behavior: none;
+    -webkit-text-size-adjust: 100%;
+  }
+
   body {
     @apply bg-background text-foreground;
     font-family: 'Fredoka', sans-serif;
