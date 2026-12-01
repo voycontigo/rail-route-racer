@@ -56,11 +56,11 @@ function simulateFuel(path: [number, number][], coal: Set<string>, hard: boolean
 
 export default function Train3D(props: Train3DProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const camModeRef = useRef<'follow' | 'overview'>('follow');
+  const camModeRef = useRef<'follow' | 'overview'>('overview');
   const fastRef = useRef(false);
   const propsRef = useRef(props);
   propsRef.current = props;
-  const [camMode, setCamMode] = useState<'follow' | 'overview'>('follow');
+  const [camMode, setCamMode] = useState<'follow' | 'overview'>('overview');
   const [fast, setFast] = useState(false);
   const [fuel, setFuel] = useState(props.initialFuel);
   const [result, setResult] = useState<'success' | 'fail' | null>(null);
