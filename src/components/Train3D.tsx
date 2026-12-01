@@ -14,6 +14,8 @@ export type Train3DProps = {
   /** Called once when the train stops: reached the end, or ran out of fuel at `stopIndex`. */
   onFinish: (outcome: 'success' | 'fail', stopIndex: number, collected: Set<string>) => void;
   onRetry: () => void;
+  /** Watch the same run again from the start. */
+  onReplay: () => void;
   onNewBoard: () => void;
   onClose: () => void;
   /** Called if WebGL can't start, so the game can fall back to the 2D animation. */
@@ -660,9 +662,10 @@ export default function Train3D(props: Train3DProps) {
           </>
         ) : (
           <>
+            <button className={`${btn} bg-primary text-primary-foreground basis-full`} onClick={props.onReplay}>🎬 Ver otra vez</button>
             <button className={`${btn} bg-white text-foreground`} onClick={props.onClose}>🗺️ Ver tablero</button>
             <button className={`${btn} bg-white text-foreground`} onClick={props.onRetry}>🔄 Reintentar</button>
-            <button className={`${btn} bg-primary text-primary-foreground`} onClick={props.onNewBoard}>🎲 Nuevo tablero</button>
+            <button className={`${btn} bg-white text-foreground`} onClick={props.onNewBoard}>🎲 Nuevo tablero</button>
           </>
         )}
       </div>

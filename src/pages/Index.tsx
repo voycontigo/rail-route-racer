@@ -1006,6 +1006,7 @@ const Index = () => {
   const [message, setMessage] = useState('');
   const [boardBlocked, setBoardBlocked] = useState(false);
   const [show3D, setShow3D] = useState(false);
+  const [replayKey, setReplayKey] = useState(0);
   const animFrameRef = useRef<number>(0);
   const lastTimeRef = useRef<number>(0);
 
@@ -1394,7 +1395,7 @@ const Index = () => {
       </div>
 
       {/* Action buttons */}
-      <div className="flex gap-3 w-full max-w-lg shrink-0 mt-2">
+      <div className="flex flex-wrap gap-3 w-full max-w-lg shrink-0 mt-2">
         {isPlaying && (
           <>
             <Button onClick={handleArranca} disabled={boardBlocked} className="font-game font-bold text-lg h-12 flex-1">
@@ -1404,6 +1405,14 @@ const Index = () => {
         )}
         {(screen === 'success' || screen === 'fail') && (
           <>
+            {trainPath && webglAvailable() && (
+              <Button
+                onClick={() => { setReplayKey(k => k + 1); setShow3D(true); }}
+                className="font-game font-bold text-base h-12 basis-full"
+              >
+                🎬 Ver la repetición
+              </Button>
+            )}
             <Button onClick={handleClear} variant="outline" className="font-game font-bold text-base h-12 flex-1">
               🔄 Reintentar
             </Button>
@@ -1417,6 +1426,7 @@ const Index = () => {
       {show3D && trainPath && (
         <Suspense fallback={<div className="fixed inset-0 z-50 bg-[#9fd7f5]" />}>
           <Train3D
+            key={replayKey}
             grid={grid}
             size={boardSize}
             path={trainPath}
@@ -1433,6 +1443,7 @@ const Index = () => {
             }}
             onClose={() => setShow3D(false)}
             onRetry={handleClear}
+            onReplay={() => setReplayKey(k => k + 1)}
             onNewBoard={handleNewBoard}
             onUnavailable={() => setShow3D(false)}
           />
